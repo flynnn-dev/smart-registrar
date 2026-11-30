@@ -5,7 +5,7 @@ import {
   toAppUser,
 } from "@/lib/auth/session";
 import { getNotificationInbox } from "@/lib/notifications/query";
-import { registrarNavigation, registrarNavigationGroups, titleForPath } from "@/lib/navigation";
+import { staffNavigation, staffNavigationGroups, titleForPath } from "@/lib/navigation";
 import { getOfficeIdentity } from "@/lib/office/identity";
 
 export default async function RegistrarLayout({
@@ -18,6 +18,7 @@ export default async function RegistrarLayout({
     return children;
   }
 
+  const navigation = staffNavigation(context.profile.role);
   const [inbox, identity] = await Promise.all([
     getNotificationInbox(context.userId),
     getOfficeIdentity(),
@@ -28,10 +29,10 @@ export default async function RegistrarLayout({
       title={
         pathname.startsWith("/registrar/notifications")
           ? "Notifications"
-          : titleForPath(pathname, registrarNavigation, "Registrar portal")
+          : titleForPath(pathname, staffNavigation("admin"), "Registrar portal")
       }
-      navigation={registrarNavigation}
-      groups={registrarNavigationGroups}
+      navigation={navigation}
+      groups={staffNavigationGroups(context.profile.role)}
       user={toAppUser(context.profile)}
       inbox={inbox}
       schoolName={identity.schoolName}

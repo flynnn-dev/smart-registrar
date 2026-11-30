@@ -20,6 +20,10 @@ export function isStaffRole(role: UserRole): boolean {
   return role === "registrar" || role === "admin";
 }
 
+export function isAdminRole(role: UserRole): boolean {
+  return role === "admin";
+}
+
 export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
 

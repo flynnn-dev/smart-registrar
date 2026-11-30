@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   matchNavItem,
+  staffNavigation,
   studentNavigation,
   studentPageTitles,
   studentTabNavigation,
@@ -38,6 +39,17 @@ describe("matchNavItem", () => {
     expect(studentNavigation.some((item) => item.href === "/student/profile")).toBe(
       false
     );
+  });
+});
+
+describe("staffNavigation", () => {
+  it("adds Accounts only for an administrator", () => {
+    expect(staffNavigation("admin").some((item) => item.href === "/registrar/accounts")).toBe(
+      true
+    );
+    expect(
+      staffNavigation("registrar").some((item) => item.href === "/registrar/accounts")
+    ).toBe(false);
   });
 });
 

@@ -1,3 +1,5 @@
+import type { UserRole } from "@/lib/roles";
+
 export const NAV_ICON_NAMES = [
   "dashboard",
   "requestNew",
@@ -11,6 +13,7 @@ export const NAV_ICON_NAMES = [
   "reports",
   "transactions",
   "settings",
+  "accounts",
 ] as const;
 
 export type NavIconName = (typeof NAV_ICON_NAMES)[number];
@@ -101,6 +104,28 @@ export const registrarNavigationGroups: NavGroup[] = [
     ],
   },
 ];
+
+const adminAccountsItem: NavItem = {
+  href: "/registrar/accounts",
+  label: "Accounts",
+  icon: "accounts",
+};
+
+export function staffNavigationGroups(role: UserRole): NavGroup[] {
+  if (role !== "admin") {
+    return registrarNavigationGroups;
+  }
+
+  return registrarNavigationGroups.map((group) =>
+    group.label === "Office"
+      ? { ...group, items: [...group.items, adminAccountsItem] }
+      : group
+  );
+}
+
+export function staffNavigation(role: UserRole): NavItem[] {
+  return staffNavigationGroups(role).flatMap((group) => group.items);
+}
 
 export const registrarNavigation: NavItem[] = registrarNavigationGroups.flatMap(
   (group) => group.items

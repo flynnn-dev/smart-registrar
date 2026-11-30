@@ -46,7 +46,7 @@ function toStaffDocumentType(row: DocumentTypeRow): StaffDocumentType {
 }
 
 const LIST_SELECT =
-  "id, name, description, processing_days, is_active, updated_at, document_requests(count)";
+  "id, name, description, processing_days, is_active, updated_at, document_requests!document_requests_document_type_id_fkey(count)";
 
 export async function getStaffDocumentTypeList(
   filters: StaffDocumentTypeFilters

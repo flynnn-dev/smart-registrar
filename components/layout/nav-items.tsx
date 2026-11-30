@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   ReceiptText,
   Settings,
+  ShieldCheck,
   Ticket,
   UserRound,
   Users,
@@ -33,6 +34,7 @@ export const navIcons: Record<NavIconName, typeof LayoutDashboard> = {
   reports: BarChart3,
   transactions: ReceiptText,
   settings: Settings,
+  accounts: ShieldCheck,
 };
 
 type NavItemsProps = {
