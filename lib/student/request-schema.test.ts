@@ -28,7 +28,7 @@ describe("documentRequestSchema", () => {
     expect(
       firstRequestStepError(1, { ...valid, purpose: "", appointmentDate: "" })
     ).toBeNull();
-    expect(firstRequestStepError(1, { ...valid, documentTypeId: "" })?.message).toBe(
+    expect(firstRequestStepError(1, { ...valid, documentTypeIds: [] })?.message).toBe(
       "Select a document type"
     );
     expect(firstRequestStepError(2, { ...valid, purpose: "short" })?.field).toBe(
@@ -43,7 +43,7 @@ describe("documentRequestSchema", () => {
     expect(
       documentRequestSchema.safeParse({
         ...valid,
-        documentTypeId: "not-a-uuid",
+        documentTypeIds: ["not-a-uuid"],
       }).success
     ).toBe(false);
     expect(

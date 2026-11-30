@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
 
 type DocumentTypeCardsProps = {
   documentTypes: RequestDocumentType[];
-  value: string;
-  onChange: (id: string) => void;
+  value: string[];
+  onChange: (ids: string[]) => void;
   error?: string;
 };
 
