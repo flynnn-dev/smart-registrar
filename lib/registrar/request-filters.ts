@@ -27,6 +27,7 @@ export type StaffRequestFilters = {
   date: RequestDateFilter;
   sort: RequestSort;
   page: number;
+  overdue: boolean;
 };
 
 export function parseRequestStatusFilter(
@@ -69,6 +70,7 @@ export function parseStaffRequestFilters(input: {
   date?: string;
   sort?: string;
   page?: string;
+  overdue?: string;
 }): StaffRequestFilters {
   const documentTypeId =
     input.document &&
@@ -85,6 +87,7 @@ export function parseStaffRequestFilters(input: {
     date: parseRequestDateFilter(input.date),
     sort: parseRequestSort(input.sort),
     page: parseRequestPage(input.page),
+    overdue: input.overdue === "1",
   };
 }
 
@@ -109,6 +112,9 @@ export function staffRequestsHref(
   }
   if (filters.sort && filters.sort !== "submitted") {
     params.set("sort", filters.sort);
+  }
+  if (filters.overdue) {
+    params.set("overdue", "1");
   }
   if (filters.page && filters.page > 1) {
     params.set("page", String(filters.page));

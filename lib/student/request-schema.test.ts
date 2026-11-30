@@ -6,7 +6,7 @@ import {
 } from "@/lib/student/request-schema";
 
 const valid = {
-  documentTypeId: "11111111-1111-4111-8111-111111111111",
+  documentTypeIds: ["11111111-1111-4111-8111-111111111111"],
   purpose: "For scholarship renewal this semester.",
   remarks: "",
   appointmentDate: "2026-09-15",

@@ -51,4 +51,4 @@ export function toAppointmentRecord(
 }
 
 export const APPOINTMENT_SELECT =
-  "id, appointment_date, appointment_time, status, profiles(full_name, student_id), document_requests(request_number, document_types(name))";
+  "id, appointment_date, appointment_time, status, profiles(full_name, student_id), document_requests(request_number, document_types!document_requests_document_type_id_fkey(name))";

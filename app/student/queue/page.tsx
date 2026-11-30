@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Ticket } from "lucide-react";
 import Link from "next/link";
 
+import { OfficeWindowNotice } from "@/components/queue/office-window-notice";
 import { NowServing } from "@/components/queue/now-serving";
 import { QueueCard } from "@/components/queue/queue-card";
 import { QueueDateNav } from "@/components/queue/queue-date-nav";
@@ -12,6 +13,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { requireStudentContext } from "@/lib/auth/session";
 import { formatCalendarDate, schoolCalendarDate } from "@/lib/format/datetime";
+import { officeDayStatus } from "@/lib/office/calendar";
+import { getOfficeSchedule } from "@/lib/office/schedule";
 import { getStudentQueue } from "@/lib/student/queue";
 
 export const metadata: Metadata = {
@@ -31,10 +34,11 @@ export default async function StudentQueuePage({
 }: StudentQueuePageProps) {
   const { profile } = await requireStudentContext();
   const { date: rawDate } = await searchParams;
-  const data = await getStudentQueue(
-    profile.full_name?.trim() || profile.email,
-    rawDate
-  );
+  const [data, schedule] = await Promise.all([
+    getStudentQueue(profile.full_name?.trim() || profile.email, rawDate),
+    getOfficeSchedule(),
+  ]);
+  const day = officeDayStatus(data.date, schedule.hours, schedule.closedDates);
   const today = schoolCalendarDate();
   const heading =
     data.date === today
@@ -53,6 +57,8 @@ export default async function StudentQueuePage({
           </Button>
         }
       />
+
+      <OfficeWindowNotice day={day} />
 
       {data.tickets.length === 0 ? (
         <div className="surface-card">

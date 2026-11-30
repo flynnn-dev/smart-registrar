@@ -4,11 +4,15 @@ import Link from "next/link";
 import { DashboardPreview } from "@/components/landing/dashboard-preview";
 import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
-import { APP_CONTACT_OFFICE, APP_SCHOOL_NAME } from "@/lib/brand";
 
 const HERO_FACTS = ["Request online", "Book a slot", "Digital queue"] as const;
 
-export function LandingHero() {
+type LandingHeroProps = {
+  schoolName: string;
+  officeName: string;
+};
+
+export function LandingHero({ schoolName, officeName }: LandingHeroProps) {
   return (
     <section className="relative overflow-x-clip bg-ink text-white">
       <div
@@ -18,11 +22,11 @@ export function LandingHero() {
       <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-4 pt-16 pb-10 text-center md:px-6 md:pt-24 md:pb-14">
         <Reveal instant className="w-full">
           <p className="text-sm text-white/50">
-            {APP_SCHOOL_NAME}
+            {schoolName}
             <span className="mx-2 text-white/25" aria-hidden>
               ·
             </span>
-            {APP_CONTACT_OFFICE}
+            {officeName}
           </p>
         </Reveal>
         <Reveal instant delay={1} className="w-full">

@@ -11,7 +11,9 @@ const timeSchema = z
   .regex(/^\d{2}:\d{2}(?::\d{2})?$/, "Select an appointment time");
 
 export const documentRequestSchema = z.object({
-  documentTypeId: z.string().uuid("Select a document type"),
+  documentTypeIds: z
+    .array(z.string().uuid("Select a document type"))
+    .min(1, "Select a document type"),
   purpose: z
     .string()
     .trim()
@@ -30,7 +32,7 @@ export const documentRequestSchema = z.object({
 export type DocumentRequestValues = z.infer<typeof documentRequestSchema>;
 
 export const requestStepSchemas = {
-  1: documentRequestSchema.pick({ documentTypeId: true }),
+  1: documentRequestSchema.pick({ documentTypeIds: true }),
   2: documentRequestSchema.pick({ purpose: true, remarks: true }),
   3: documentRequestSchema.pick({
     appointmentDate: true,
@@ -53,7 +55,7 @@ export function firstRequestStepError(
 
   if (typeof field !== "string" || !issue?.message) {
     return {
-      field: "documentTypeId",
+      field: "documentTypeIds",
       message: "Check this step and try again.",
     };
   }

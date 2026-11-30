@@ -54,6 +54,7 @@ export type Database = {
         Row: {
           appointment_id: string | null;
           completed_at: string | null;
+          correction_note: string | null;
           created_at: string;
           document_type_id: string;
           id: string;
@@ -68,6 +69,7 @@ export type Database = {
         Insert: {
           appointment_id?: string | null;
           completed_at?: string | null;
+          correction_note?: string | null;
           created_at?: string;
           document_type_id: string;
           id?: string;
@@ -82,6 +84,7 @@ export type Database = {
         Update: {
           appointment_id?: string | null;
           completed_at?: string | null;
+          correction_note?: string | null;
           created_at?: string;
           document_type_id?: string;
           id?: string;
@@ -113,6 +116,39 @@ export type Database = {
             columns: ["student_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      request_documents: {
+        Row: {
+          created_at: string;
+          document_type_id: string;
+          request_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          document_type_id: string;
+          request_id: string;
+        };
+        Update: {
+          created_at?: string;
+          document_type_id?: string;
+          request_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "request_documents_document_type_id_fkey";
+            columns: ["document_type_id"];
+            isOneToOne: false;
+            referencedRelation: "document_types";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_documents_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "document_requests";
             referencedColumns: ["id"];
           },
         ];
@@ -353,6 +389,55 @@ export type Database = {
           },
         ];
       };
+      request_staff_notes: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          history_id: string | null;
+          id: string;
+          note: string;
+          request_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          history_id?: string | null;
+          id?: string;
+          note: string;
+          request_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          history_id?: string | null;
+          id?: string;
+          note?: string;
+          request_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "request_staff_notes_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_staff_notes_history_id_fkey";
+            columns: ["history_id"];
+            isOneToOne: false;
+            referencedRelation: "request_status_history";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "request_staff_notes_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "document_requests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       system_settings: {
         Row: {
           key: string;
@@ -450,6 +535,15 @@ export type Database = {
           status: Database["public"]["Enums"]["queue_status"];
         }[];
       };
+      attach_student_request_documents: {
+        Args: {
+          p_appointment_id: string;
+          p_document_type_ids: string[];
+          p_purpose: string;
+          p_remarks?: string | null;
+        };
+        Returns: string;
+      };
       create_student_document_request: {
         Args: {
           p_appointment_date: string;
@@ -492,6 +586,51 @@ export type Database = {
           p_student_id: string;
         };
         Returns: boolean;
+      };
+      office_identity: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      list_closed_dates: {
+        Args: Record<string, never>;
+        Returns: string[];
+      };
+      resubmit_student_request: {
+        Args: {
+          p_purpose: string;
+          p_remarks?: string | null;
+          p_request_id: string;
+        };
+        Returns: undefined;
+      };
+      save_closed_dates: {
+        Args: {
+          p_dates: string[];
+        };
+        Returns: undefined;
+      };
+      save_office_profile: {
+        Args: {
+          p_email: string;
+          p_location: string;
+          p_office_name: string;
+          p_school_name: string;
+        };
+        Returns: undefined;
+      };
+      save_operating_hours: {
+        Args: {
+          p_days: Json;
+        };
+        Returns: undefined;
+      };
+      staff_update_request_status: {
+        Args: {
+          p_note?: string | null;
+          p_request_id: string;
+          p_status: Database["public"]["Enums"]["request_status"];
+        };
+        Returns: undefined;
       };
       list_available_appointment_slots: {
         Args: {

@@ -2,8 +2,11 @@ import "server-only";
 
 import {
   formatAppointmentSlot,
+  formatCalendarDate,
   formatDateTime,
 } from "@/lib/format/datetime";
+import { expectedReadyDate, expectedReadyLabel, isRequestOverdue } from "@/lib/requests/sla";
+import { describeStudentNextStep } from "@/lib/student/next-action";
 import {
   isActiveRequestStatus,
   type AppointmentStatus,
@@ -25,6 +28,15 @@ export type FeaturedRequest = {
   status: RequestStatus;
   appointmentLabel: string | null;
   updatedLabel: string;
+  correctionNote: string | null;
+  expectedReadyLabel: string;
+  overdue: boolean;
+  queueNumber: string | null;
+  peopleAhead: number | null;
+  nextTitle: string;
+  nextDetail: string;
+  nextHref: string;
+  nextAction: string;
 };
 
 export type StudentDashboardData = {
@@ -36,8 +48,13 @@ type RequestRow = {
   id: string;
   request_number: string;
   status: RequestStatus;
+  submitted_at: string;
   updated_at: string;
-  document_types: { name: string } | { name: string }[] | null;
+  correction_note: string | null;
+  document_types:
+    | { name: string; processing_days: number }
+    | { name: string; processing_days: number }[]
+    | null;
   appointments: {
     appointment_date: string;
     appointment_time: string;
@@ -47,6 +64,10 @@ type RequestRow = {
     appointment_time: string;
     status: AppointmentStatus;
   }[] | null;
+  queue_entries:
+    | { queue_number: string; queue_date: string; status: string }
+    | { queue_number: string; queue_date: string; status: string }[]
+    | null;
 };
 
 function one<T>(value: T | T[] | null | undefined): T | null {
@@ -58,6 +79,7 @@ function one<T>(value: T | T[] | null | undefined): T | null {
 }
 
 const FEATURED_PRIORITY: RequestStatus[] = [
+  "rejected",
   "ready_for_pickup",
   "processing",
   "under_review",
@@ -75,22 +97,61 @@ function pickFeatured(requests: RequestRow[]): RequestRow | null {
   return null;
 }
 
-function toFeaturedRequest(row: RequestRow): FeaturedRequest {
+function toFeaturedRequest(
+  row: RequestRow,
+  peopleAhead: number | null
+): FeaturedRequest {
   const documentType = one(row.document_types);
   const appointment = one(row.appointments);
+  const queueEntries = !row.queue_entries
+    ? []
+    : Array.isArray(row.queue_entries)
+      ? row.queue_entries
+      : [row.queue_entries];
+  const queue =
+    queueEntries.find(
+      (entry) => entry.queue_date === appointment?.appointment_date
+    ) ?? queueEntries[0] ?? null;
+  const processingDays = documentType?.processing_days ?? 0;
+  const overdue = isRequestOverdue(row.status, row.submitted_at, processingDays);
+  const appointmentLabel = appointment
+    ? formatAppointmentSlot(
+        appointment.appointment_date,
+        appointment.appointment_time
+      )
+    : null;
+  const next = describeStudentNextStep({
+    id: row.id,
+    status: row.status,
+    appointmentLabel,
+    correctionNote: row.correction_note,
+    expectedReadyLabel: expectedReadyLabel(row.submitted_at, processingDays),
+    queueNumber:
+      queue && (queue.status === "waiting" || queue.status === "serving")
+        ? queue.queue_number
+        : null,
+    peopleAhead,
+    overdue,
+  });
 
   return {
     id: row.id,
     requestNumber: row.request_number,
     documentName: documentType?.name ?? "Registrar document",
     status: row.status,
-    appointmentLabel: appointment
-      ? formatAppointmentSlot(
-          appointment.appointment_date,
-          appointment.appointment_time
-        )
-      : null,
+    appointmentLabel,
     updatedLabel: formatDateTime(row.updated_at),
+    correctionNote: row.correction_note,
+    expectedReadyLabel: formatCalendarDate(
+      expectedReadyDate(row.submitted_at, processingDays)
+    ),
+    overdue,
+    queueNumber: queue?.queue_number ?? null,
+    peopleAhead,
+    nextTitle: next.title,
+    nextDetail: next.detail,
+    nextHref: next.href,
+    nextAction: next.action,
   };
 }
 
@@ -106,7 +167,7 @@ export async function getStudentDashboardData(
     supabase
       .from("document_requests")
       .select(
-        "id, request_number, status, updated_at, document_types(name), appointments(appointment_date, appointment_time, status)"
+        "id, request_number, status, submitted_at, updated_at, correction_note, document_types!document_requests_document_type_id_fkey(name, processing_days), appointments(appointment_date, appointment_time, status), queue_entries(queue_number, queue_date, status)"
       )
       .eq("student_id", studentId)
       .order("updated_at", { ascending: false }),
@@ -134,6 +195,23 @@ export async function getStudentDashboardData(
   const requests = requestsResult.data as RequestRow[];
   const upcoming = upcomingResult.data[0] ?? null;
   const featured = pickFeatured(requests);
+  let peopleAhead: number | null = null;
+
+  if (featured) {
+    const appointment = one(featured.appointments);
+    if (appointment) {
+      const { data: boardRows } = await supabase.rpc("get_queue_board", {
+        p_date: appointment.appointment_date,
+      });
+      const board = boardRows?.[0];
+      if (
+        board &&
+        (board.your_status === "waiting" || board.your_status === "serving")
+      ) {
+        peopleAhead = board.people_ahead;
+      }
+    }
+  }
 
   return {
     stats: {
@@ -153,6 +231,6 @@ export async function getStudentDashboardData(
           )
         : null,
     },
-    featuredRequest: featured ? toFeaturedRequest(featured) : null,
+    featuredRequest: featured ? toFeaturedRequest(featured, peopleAhead) : null,
   };
 }

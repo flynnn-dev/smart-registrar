@@ -78,6 +78,23 @@ export function canTransitionRequest(
   return from === to || REQUEST_TRANSITIONS[from].includes(to);
 }
 
+export function nextForwardRequestStatus(
+  from: RequestStatus
+): RequestStatus | null {
+  if (from === "rejected") {
+    return "submitted";
+  }
+
+  const index = REQUEST_PIPELINE.indexOf(from as RequestPipelineStatus);
+  const next = index >= 0 ? REQUEST_PIPELINE[index + 1] : undefined;
+
+  if (next && canTransitionRequest(from, next)) {
+    return next;
+  }
+
+  return null;
+}
+
 export function requestStatusActionLabel(
   from: RequestStatus,
   to: RequestStatus

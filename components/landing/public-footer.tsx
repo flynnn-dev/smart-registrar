@@ -1,29 +1,31 @@
 import Link from "next/link";
 
 import { Logo } from "@/components/layout/logo";
-import {
-  APP_CONTACT_EMAIL,
-  APP_CONTACT_LOCATION,
-  APP_CONTACT_OFFICE,
-  APP_NAME,
-  APP_SCHOOL_NAME,
-} from "@/lib/brand";
+import { APP_NAME, APP_CONTACT_EMAIL, APP_CONTACT_LOCATION, APP_CONTACT_OFFICE, APP_SCHOOL_NAME } from "@/lib/brand";
+import type { OfficeIdentity } from "@/lib/office/types";
 import { landingLinks } from "@/lib/navigation";
 
 type PublicFooterProps = {
   officeHours?: string | null;
+  identity?: OfficeIdentity;
 };
 
-export function PublicFooter({ officeHours }: PublicFooterProps) {
-  const helpHref = `mailto:${APP_CONTACT_EMAIL}?subject=Smart%20Registrar%20help`;
-  const contactHref = `mailto:${APP_CONTACT_EMAIL}`;
+export function PublicFooter({ officeHours, identity }: PublicFooterProps) {
+  const office = identity ?? {
+    schoolName: APP_SCHOOL_NAME,
+    officeName: APP_CONTACT_OFFICE,
+    email: APP_CONTACT_EMAIL,
+    location: APP_CONTACT_LOCATION,
+  };
+  const helpHref = `mailto:${office.email}?subject=Smart%20Registrar%20help`;
+  const contactHref = `mailto:${office.email}`;
 
   return (
     <footer className="bg-ink text-white/70">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-14 md:grid-cols-4 md:px-6">
         <div>
           <Logo tone="inverse" />
-          <p className="mt-3 text-sm text-white/45">{APP_SCHOOL_NAME}</p>
+          <p className="mt-3 text-sm text-white/45">{office.schoolName}</p>
           <p className="mt-3 max-w-xs text-sm leading-6 text-white/55">
             Request documents, book a slot, and follow a digital queue at the
             window.
@@ -66,8 +68,8 @@ export function PublicFooter({ officeHours }: PublicFooterProps) {
                 Help
               </a>
             </li>
-            <li>{APP_CONTACT_OFFICE}</li>
-            <li>{APP_CONTACT_LOCATION}</li>
+            <li>{office.officeName}</li>
+            <li>{office.location}</li>
             {officeHours ? <li>{officeHours}</li> : null}
           </ul>
         </div>

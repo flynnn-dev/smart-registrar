@@ -2,13 +2,16 @@ import "server-only";
 
 import {
   addCalendarDays,
+  formatClock,
   formatShortCalendarDate,
   schoolCalendarDate,
   schoolDayBounds,
   toSchoolCalendarDate,
 } from "@/lib/format/datetime";
 import { boardFromEntries } from "@/lib/queue/query";
+import { expectedReadyDate, isRequestOverdue } from "@/lib/requests/sla";
 import {
+  ACTIVE_REQUEST_STATUSES,
   REQUEST_STATUS_LABELS,
   REQUEST_STATUSES,
   type AppointmentStatus,
@@ -68,6 +71,8 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
     recentRequests,
     queueEntries,
     appointmentsToday,
+    openAppointments,
+    activeRequests,
   ] = await Promise.all([
     supabase
       .from("document_requests")
@@ -95,7 +100,7 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
     supabase.from("document_requests").select("status"),
     supabase
       .from("document_requests")
-      .select("submitted_at, document_types(name)")
+      .select("submitted_at, document_types!document_requests_document_type_id_fkey(name)")
       .gte("submitted_at", monthStart),
     supabase
       .from("queue_entries")
@@ -105,6 +110,22 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
       .from("appointments")
       .select("status")
       .eq("appointment_date", today),
+    supabase
+      .from("appointments")
+      .select(
+        "id, appointment_time, profiles!appointments_student_id_fkey(full_name), document_requests(request_number)"
+      )
+      .eq("appointment_date", today)
+      .in("status", ["scheduled", "checked_in"])
+      .order("appointment_time", { ascending: true })
+      .limit(5),
+    supabase
+      .from("document_requests")
+      .select(
+        "id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), profiles!document_requests_student_id_fkey(full_name)"
+      )
+      .in("status", [...ACTIVE_REQUEST_STATUSES])
+      .limit(200),
   ]);
 
   const failed = [
@@ -117,6 +138,8 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
     recentRequests.error,
     queueEntries.error,
     appointmentsToday.error,
+    openAppointments.error,
+    activeRequests.error,
   ].find(Boolean);
 
   if (failed) {
@@ -187,6 +210,54 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
         (row) => row.status === "scheduled" || row.status === "checked_in"
       ).length,
     },
+    overdue: ((activeRequests.data ?? []) as Array<{
+      id: string;
+      request_number: string;
+      status: RequestStatus;
+      submitted_at: string;
+      document_types:
+        | { name: string; processing_days: number }
+        | { name: string; processing_days: number }[]
+        | null;
+      profiles:
+        | { full_name: string | null }
+        | { full_name: string | null }[]
+        | null;
+    }>)
+      .filter((row) => {
+        const processingDays = one(row.document_types)?.processing_days ?? 0;
+        return isRequestOverdue(row.status, row.submitted_at, processingDays);
+      })
+      .slice(0, 5)
+      .map((row) => {
+        const processingDays = one(row.document_types)?.processing_days ?? 0;
+        return {
+          id: row.id,
+          requestNumber: row.request_number,
+          documentName: one(row.document_types)?.name ?? "Registrar document",
+          studentName: one(row.profiles)?.full_name?.trim() || "Student",
+          expectedReadyOn: expectedReadyDate(row.submitted_at, processingDays),
+        };
+      }),
+    nextAppointments: (
+      (openAppointments.data ?? []) as Array<{
+        id: string;
+        appointment_time: string;
+        profiles:
+          | { full_name: string | null }
+          | { full_name: string | null }[]
+          | null;
+        document_requests:
+          | { request_number: string }
+          | { request_number: string }[]
+          | null;
+      }>
+    ).map((row) => ({
+      id: row.id,
+      timeLabel: formatClock(row.appointment_time),
+      studentName: one(row.profiles)?.full_name?.trim() || "Student",
+      requestNumber: one(row.document_requests)?.request_number ?? null,
+    })),
     volume: volumeDates.map((date) => ({
       date,
       label: formatShortCalendarDate(date),

@@ -23,7 +23,12 @@ export function ActiveRequestPanel({ request }: ActiveRequestPanelProps) {
 
       {request ? (
         <div className="surface-card space-y-5 p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-2">
+          <p className="text-base font-semibold tracking-tight">{request.nextTitle}</p>
+          <p className="text-sm leading-6 text-muted-foreground">{request.nextDetail}</p>
+        </div>
+
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-caption">Request number</p>
               <p className="mt-1 text-base font-semibold tracking-tight">
@@ -53,7 +58,7 @@ export function ActiveRequestPanel({ request }: ActiveRequestPanelProps) {
 
           <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
             <Button className="w-full sm:w-auto" asChild>
-              <Link href={`/student/requests/${request.id}`}>View request</Link>
+              <Link href={request.nextHref}>{request.nextAction}</Link>
             </Button>
             <Button variant="outline" className="w-full sm:w-auto" asChild>
               <Link href="/student/requests/new">New request</Link>

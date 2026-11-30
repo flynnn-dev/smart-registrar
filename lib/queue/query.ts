@@ -120,4 +120,4 @@ export function toQueueBoard(date: string, row?: QueueBoardRow | null): QueueBoa
 }
 
 export const QUEUE_SELECT =
-  "id, queue_date, queue_number, status, called_at, completed_at, request_id, document_requests(request_number, profiles(full_name, student_id), document_types(name))";
+  "id, queue_date, queue_number, status, called_at, completed_at, request_id, document_requests(request_number, profiles(full_name, student_id), document_types!document_requests_document_type_id_fkey(name))";

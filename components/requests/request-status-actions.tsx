@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateStaffRequestStatus } from "@/lib/registrar/request-actions";
 import {
+  nextForwardRequestStatus,
   REQUEST_STATUS_LABELS,
   REQUEST_TRANSITIONS,
   requestStatusActionLabel,
@@ -38,6 +39,7 @@ export function RequestStatusActions({
   const [confirm, setConfirm] = useState<PendingChange | null>(null);
   const [remarks, setRemarks] = useState("");
   const choices = REQUEST_TRANSITIONS[status];
+  const primary = nextForwardRequestStatus(status);
 
   async function applyStatus(nextStatus: RequestStatus, note: string) {
     setPending(true);
@@ -76,7 +78,13 @@ export function RequestStatusActions({
               key={nextStatus}
               type="button"
               size="sm"
-              variant={destructive ? "outline" : "default"}
+              variant={
+                nextStatus === primary
+                  ? "default"
+                  : destructive
+                    ? "outline"
+                    : "outline"
+              }
               disabled={pending}
               onClick={() =>
                 setConfirm({

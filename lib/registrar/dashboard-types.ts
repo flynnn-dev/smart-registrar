@@ -33,9 +33,26 @@ export type DocumentTypePoint = {
   count: number;
 };
 
+export type WorkbenchRequest = {
+  id: string;
+  requestNumber: string;
+  documentName: string;
+  studentName: string;
+  expectedReadyOn: string;
+};
+
+export type WorkbenchAppointment = {
+  id: string;
+  timeLabel: string;
+  studentName: string;
+  requestNumber: string | null;
+};
+
 export type RegistrarDashboardData = {
   stats: RegistrarDashboardStats;
   today: RegistrarTodayWindow;
+  overdue: WorkbenchRequest[];
+  nextAppointments: WorkbenchAppointment[];
   volume: VolumePoint[];
   statusDistribution: StatusSlice[];
   documentTypes: DocumentTypePoint[];

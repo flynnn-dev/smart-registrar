@@ -75,7 +75,7 @@ function toTransaction(row: TransactionRow): StaffTransaction {
 }
 
 const LIST_SELECT =
-  "id, action, remarks, created_at, request_id, student_id, performed_by, document_requests(request_number, document_types(name)), performer:profiles!transaction_records_performed_by_fkey(full_name), student:profiles!transaction_records_student_id_fkey(full_name, student_id)";
+  "id, action, remarks, created_at, request_id, student_id, performed_by, document_requests(request_number, document_types!document_requests_document_type_id_fkey(name)), performer:profiles!transaction_records_performed_by_fkey(full_name), student:profiles!transaction_records_student_id_fkey(full_name, student_id)";
 
 export async function getStaffTransactionList(
   filters: StaffTransactionFilters

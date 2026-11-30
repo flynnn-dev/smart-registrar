@@ -1,16 +1,35 @@
 import type { Metadata } from "next";
 
-import { ComingSoon } from "@/components/shared/coming-soon";
+import { OfficeSettingsForm } from "@/components/settings/office-settings-form";
+import { PageHeader } from "@/components/shared/page-header";
+import { requireStaffContext } from "@/lib/auth/session";
+import { getOfficeIdentity } from "@/lib/office/identity";
+import { getOfficeSchedule } from "@/lib/office/schedule";
 
 export const metadata: Metadata = {
   title: "Settings",
 };
 
-export default function RegistrarSettingsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function RegistrarSettingsPage() {
+  await requireStaffContext();
+  const [identity, schedule] = await Promise.all([
+    getOfficeIdentity(),
+    getOfficeSchedule(),
+  ]);
+
   return (
-    <ComingSoon
-      title="Settings"
-      description="Office hours and system settings arrive in a later phase."
-    />
+    <div className="space-y-8">
+      <PageHeader
+        title="Settings"
+        description="Set the school identity, window hours, slot capacity, and days the office is closed."
+      />
+      <OfficeSettingsForm
+        identity={identity}
+        hours={schedule.hours}
+        closedDates={schedule.closedDates}
+      />
+    </div>
   );
 }

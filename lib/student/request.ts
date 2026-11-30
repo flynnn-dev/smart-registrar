@@ -29,6 +29,11 @@ export type RequestReceipt = {
   queueNumber: string | null;
   status: RequestStatus;
   documentName: string;
+  documents: {
+    name: string;
+    requestNumber: string;
+    queueNumber: string | null;
+  }[];
   purpose: string | null;
   appointmentLabel: string | null;
 };
@@ -36,6 +41,7 @@ export type RequestReceipt = {
 type ReceiptRow = {
   id: string;
   request_number: string;
+  appointment_id: string | null;
   status: RequestStatus;
   purpose: string | null;
   document_types: { name: string } | { name: string }[] | null;
@@ -113,7 +119,7 @@ export async function getStudentRequestReceipt(
   const { data, error } = await supabase
     .from("document_requests")
     .select(
-      "id, request_number, status, purpose, document_types(name), appointments(appointment_date, appointment_time), queue_entries(queue_number)"
+      "id, request_number, appointment_id, status, purpose, document_types!document_requests_document_type_id_fkey(name), appointments(appointment_date, appointment_time), queue_entries(queue_number)"
     )
     .eq("id", requestId)
     .eq("student_id", studentId)
@@ -132,12 +138,79 @@ export async function getStudentRequestReceipt(
   const appointment = one(row.appointments);
   const queue = one(row.queue_entries);
 
+  const documentName = documentType?.name ?? "Registrar document";
+  let documents = [
+    {
+      name: documentName,
+      requestNumber: row.request_number,
+      queueNumber: queue?.queue_number ?? null,
+    },
+  ];
+
+  if (row.appointment_id) {
+    const { data: related, error: relatedError } = await supabase
+      .from("document_requests")
+      .select(
+        "request_number, document_types!document_requests_document_type_id_fkey(name), queue_entries(queue_number)"
+      )
+      .eq("appointment_id", row.appointment_id)
+      .eq("student_id", studentId)
+      .order("request_number");
+
+    if (relatedError) {
+      throw new Error(`Unable to load request: ${relatedError.message}`);
+    }
+
+    if (related && related.length > 0) {
+      documents = related.map((item) => {
+        const relatedDocument = one(
+          item.document_types as { name: string } | { name: string }[] | null
+        );
+        const relatedQueue = one(
+          item.queue_entries as
+            | { queue_number: string }
+            | { queue_number: string }[]
+            | null
+        );
+
+        return {
+          name: relatedDocument?.name ?? "Registrar document",
+          requestNumber: item.request_number,
+          queueNumber: relatedQueue?.queue_number ?? null,
+        };
+      });
+    }
+  }
+
+  const { data: extras } = await supabase
+    .from("request_documents")
+    .select("document_types!request_documents_document_type_id_fkey(name)")
+    .eq("request_id", row.id);
+
+  for (const extra of extras ?? []) {
+    const extraDocument = one(
+      extra.document_types as { name: string } | { name: string }[] | null
+    );
+
+    if (
+      extraDocument?.name &&
+      !documents.some((document) => document.name === extraDocument.name)
+    ) {
+      documents.push({
+        name: extraDocument.name,
+        requestNumber: row.request_number,
+        queueNumber: queue?.queue_number ?? null,
+      });
+    }
+  }
+
   return {
     id: row.id,
     requestNumber: row.request_number,
     queueNumber: queue?.queue_number ?? null,
     status: row.status,
-    documentName: documentType?.name ?? "Registrar document",
+    documentName,
+    documents,
     purpose: row.purpose,
     appointmentLabel: appointment
       ? formatAppointmentSlot(

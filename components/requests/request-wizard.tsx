@@ -58,7 +58,7 @@ export function RequestWizard({
   } = useForm<DocumentRequestValues>({
     resolver: zodResolver(documentRequestSchema),
     defaultValues: {
-      documentTypeId: "",
+      documentTypeIds: [],
       purpose: "",
       remarks: "",
       appointmentDate: "",
@@ -69,15 +69,15 @@ export function RequestWizard({
   const values = useWatch({
     control,
     defaultValue: {
-      documentTypeId: "",
+      documentTypeIds: [],
       purpose: "",
       remarks: "",
       appointmentDate: "",
       appointmentTime: "",
     },
   });
-  const selectedDocument = documentTypes.find(
-    (documentType) => documentType.id === values.documentTypeId
+  const selectedDocuments = documentTypes.filter((documentType) =>
+    (values.documentTypeIds ?? []).includes(documentType.id)
   );
 
   useLayoutEffect(() => {
@@ -136,20 +136,20 @@ export function RequestWizard({
       {step === 1 ? (
         <section className="space-y-3">
           <div>
-            <h3 className="text-section">Select a document</h3>
+            <h3 className="text-section">Select documents</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Choose the registrar document you need.
+              Choose every registrar document you need. They share one appointment.
             </p>
           </div>
           <DocumentTypeCards
             documentTypes={documentTypes}
-            value={values.documentTypeId ?? ""}
-            onChange={(id) => {
+            value={values.documentTypeIds ?? []}
+            onChange={(ids) => {
               setFormError(null);
-              clearErrors("documentTypeId");
-              setValue("documentTypeId", id, { shouldValidate: false });
+              clearErrors("documentTypeIds");
+              setValue("documentTypeIds", ids, { shouldValidate: false });
             }}
-            error={errors.documentTypeId?.message}
+            error={errors.documentTypeIds?.message}
           />
         </section>
       ) : null}
@@ -159,7 +159,7 @@ export function RequestWizard({
           <div>
             <h3 className="text-section">Request details</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Tell the registrar why you need this document.
+              Tell the registrar why you need these documents.
             </p>
           </div>
           <div className="surface-card grid gap-3 p-4 sm:grid-cols-2">
@@ -242,15 +242,21 @@ export function RequestWizard({
           </div>
           <dl className="surface-card space-y-4 p-5">
             <div>
-              <dt className="text-caption">Document</dt>
-              <dd className="mt-1 text-sm font-medium">
-                {selectedDocument?.name ?? "Not selected"}
-              </dd>
-              {selectedDocument ? (
-                <p className="mt-1 text-caption">
-                  {selectedDocument.processingLabel}
-                </p>
-              ) : null}
+              <dt className="text-caption">
+                {selectedDocuments.length === 1 ? "Document" : "Documents"}
+              </dt>
+              {selectedDocuments.length > 0 ? (
+                <dd className="mt-2 space-y-2">
+                  {selectedDocuments.map((documentType) => (
+                    <div key={documentType.id}>
+                      <p className="text-sm font-medium">{documentType.name}</p>
+                      <p className="text-caption">{documentType.processingLabel}</p>
+                    </div>
+                  ))}
+                </dd>
+              ) : (
+                <dd className="mt-1 text-sm font-medium">Not selected</dd>
+              )}
             </div>
             <div>
               <dt className="text-caption">Purpose</dt>
@@ -309,7 +315,7 @@ export function RequestWizard({
               disabled={isSubmitting}
             >
               {isSubmitting ? <Loader2 className="animate-spin" /> : null}
-              Submit request
+              {selectedDocuments.length > 1 ? "Submit requests" : "Submit request"}
             </Button>
           )}
         </div>

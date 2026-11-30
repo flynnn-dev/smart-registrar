@@ -100,7 +100,7 @@ export async function getStaffReportData(
     supabase
       .from("document_requests")
       .select(
-        "id, request_number, status, submitted_at, student_id, document_types(name), profiles!document_requests_student_id_fkey(id, full_name, student_id)",
+        "id, request_number, status, submitted_at, student_id, document_types!document_requests_document_type_id_fkey(name), profiles!document_requests_student_id_fkey(id, full_name, student_id)",
         { count: "exact" }
       )
       .gte("submitted_at", bounds.start)

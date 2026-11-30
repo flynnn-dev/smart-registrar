@@ -13,10 +13,13 @@ export type RequestSummary = {
   submittedAt: string;
   appointmentLabel: string | null;
   queueNumber: string | null;
+  expectedReadyOn: string;
+  overdue: boolean;
 };
 
 export type RequestDetail = RequestSummary & {
   remarks: string | null;
+  correctionNote: string | null;
   completedAt: string | null;
   updatedAt: string;
   appointmentStatus: AppointmentStatus | null;

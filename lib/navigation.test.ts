@@ -21,13 +21,17 @@ describe("matchNavItem", () => {
     ).toBe("/student/requests");
   });
 
-  it("leaves profile and notifications off the tab bar", () => {
+  it("leaves appointments, profile, and notifications off the tab bar", () => {
     expect(
       matchNavItem("/student/profile", studentTabNavigation)
     ).toBeUndefined();
     expect(
       matchNavItem("/student/notifications", studentTabNavigation)
     ).toBeUndefined();
+    expect(
+      matchNavItem("/student/appointments", studentTabNavigation)
+    ).toBeUndefined();
+    expect(studentTabNavigation).toHaveLength(4);
   });
 
   it("leaves profile off the sidebar", () => {

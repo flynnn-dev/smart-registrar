@@ -1,5 +1,6 @@
 import {
   Award,
+  Check,
   FileText,
   GraduationCap,
   HeartHandshake,
@@ -59,29 +60,46 @@ export function DocumentTypeCards({
   }
 
   return (
-    <div className="space-y-3" role="group" aria-label="Document type">
+    <div className="space-y-3" role="group" aria-label="Documents">
       <div className="grid gap-3 sm:grid-cols-2">
         {documentTypes.map((documentType) => {
           const Icon = iconForDocumentName(documentType.name);
-          const selected = value === documentType.id;
+          const selected = value.includes(documentType.id);
 
           return (
             <button
               key={documentType.id}
               type="button"
               aria-pressed={selected}
-              onClick={() => onChange(documentType.id)}
+              onClick={() =>
+                onChange(
+                  selected
+                    ? value.filter((id) => id !== documentType.id)
+                    : [...value, documentType.id]
+                )
+              }
               className={cn(
-                "flex touch-pan-y gap-3 rounded-xl border bg-card p-4 text-left transition-colors",
+                "relative flex touch-pan-y gap-3 rounded-xl border-2 bg-card p-4 text-left transition-colors",
                 selected
-                  ? "border-primary bg-primary/5 ring-2 ring-primary/20"
-                  : "hover:border-primary/40"
+                  ? "border-primary bg-primary/10 shadow-sm ring-2 ring-primary/30"
+                  : "border-border hover:border-primary hover:bg-primary/10 hover:shadow-sm"
               )}
             >
+              <span
+                className={cn(
+                  "absolute top-3 right-3 inline-flex size-5 items-center justify-center rounded-full border",
+                  selected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-muted-foreground/40 bg-background"
+                )}
+                aria-hidden
+              >
+                {selected ? <Check className="size-3" /> : null}
+              </span>
               <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted/60 text-primary">
                 <Icon className="size-4" aria-hidden />
               </span>
-              <span className="min-w-0">
+              <span className="min-w-0 pr-6">
                 <span className="block text-sm font-medium">
                   {documentType.name}
                 </span>

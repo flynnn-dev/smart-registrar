@@ -23,7 +23,7 @@ type RegistrarRequestsPageProps = {
     document?: string;
     date?: string;
     sort?: string;
-    page?: string;
+    overdue?: string;
   }>;
 };
 

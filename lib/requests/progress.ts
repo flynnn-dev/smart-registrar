@@ -10,6 +10,8 @@ export type RequestHistoryEvent = {
   newStatus: RequestStatus;
   remarks: string | null;
   createdAt: string;
+  actorName?: string | null;
+  staffNote?: string | null;
 };
 
 export type ProgressStepState = "complete" | "current" | "upcoming" | "rejected";

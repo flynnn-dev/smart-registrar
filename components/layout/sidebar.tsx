@@ -3,23 +3,25 @@ import { NavItems } from "@/components/layout/nav-items";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import type { NavItem } from "@/lib/navigation";
+import type { NavGroup, NavItem } from "@/lib/navigation";
 import { getInitials, ROLE_LABELS, type AppUser } from "@/lib/roles";
 
 type SidebarProps = {
   navigation: NavItem[];
+  groups?: NavGroup[];
   user?: AppUser | null;
+  schoolName?: string;
 };
 
-export function Sidebar({ navigation, user }: SidebarProps) {
+export function Sidebar({ navigation, groups, user, schoolName }: SidebarProps) {
   return (
     <aside className="hidden h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex print:hidden">
       <div className="flex h-14 shrink-0 items-center px-4">
-        <Logo />
+        <Logo detail={schoolName} />
       </div>
       <Separator />
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        <NavItems items={navigation} />
+        <NavItems items={navigation} groups={groups} />
       </div>
       <Separator />
       <div className="flex shrink-0 items-center gap-2 p-3">

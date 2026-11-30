@@ -64,9 +64,21 @@ export default async function StudentRequestSuccessPage({
         </div>
 
         <dl className="grid gap-4 border-t px-5 py-6 sm:grid-cols-2 sm:px-8">
-          <div>
-            <dt className="text-caption">Document</dt>
-            <dd className="mt-1 text-sm font-medium">{receipt.documentName}</dd>
+          <div className="sm:col-span-2">
+            <dt className="text-caption">
+              {receipt.documents.length === 1 ? "Document" : "Documents"}
+            </dt>
+            <dd className="mt-2 space-y-2">
+              {receipt.documents.map((document) => (
+                <div key={document.name}>
+                  <p className="text-sm font-medium">{document.name}</p>
+                  <p className="text-caption">
+                    {document.requestNumber}
+                    {document.queueNumber ? ` · Queue ${document.queueNumber}` : ""}
+                  </p>
+                </div>
+              ))}
+            </dd>
           </div>
           <div>
             <dt className="text-caption">Appointment</dt>

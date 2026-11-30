@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { RequestCaseTimeline } from "@/components/requests/request-case-timeline";
 import { RequestProgress } from "@/components/requests/request-progress";
+import { ResubmitRequestForm } from "@/components/requests/resubmit-request-form";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { requireStudentContext } from "@/lib/auth/session";
-import { formatDateTime } from "@/lib/format/datetime";
+import { formatCalendarDate, formatDateTime } from "@/lib/format/datetime";
 import { APPOINTMENT_STATUS_LABELS } from "@/lib/status";
 import { REQUEST_ID_PATTERN } from "@/lib/requests/types";
 import { getStudentRequestDetail } from "@/lib/student/requests";
@@ -57,13 +59,27 @@ export default async function StudentRequestDetailPage({
     <div className="space-y-8">
       <PageHeader
         title={request.requestNumber}
-        description={request.documentName}
+        description={`${request.documentName} · Expected ${formatCalendarDate(request.expectedReadyOn)}`}
         actions={
-          <Button asChild variant="outline">
-            <Link href="/student/requests">All requests</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link href={`/student/requests/${request.id}/slip`}>Claim slip</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/student/requests">All requests</Link>
+            </Button>
+          </div>
         }
       />
+
+      {request.status === "rejected" ? (
+        <ResubmitRequestForm
+          requestId={request.id}
+          purpose={request.purpose}
+          remarks={request.remarks}
+          correctionNote={request.correctionNote}
+        />
+      ) : null}
 
       <section className="surface-card overflow-hidden">
         <div className="flex flex-col gap-4 border-b px-5 py-5 sm:flex-row sm:items-start sm:justify-between sm:px-8">
@@ -113,9 +129,9 @@ export default async function StudentRequestDetailPage({
             </div>
           ) : null}
           <div className="sm:col-span-2">
-            <dt className="text-caption">Remarks</dt>
+            <dt className="text-caption">Your notes</dt>
             <dd className="mt-1 text-sm leading-6 text-muted-foreground">
-              {request.remarks || "No remarks yet."}
+              {request.remarks || "No notes yet."}
             </dd>
           </div>
         </dl>
@@ -127,6 +143,9 @@ export default async function StudentRequestDetailPage({
           Each step is recorded when the registrar updates your request.
         </p>
         <div className="mt-6">
+          <RequestCaseTimeline events={request.history} />
+        </div>
+        <div className="mt-8">
           <RequestProgress steps={request.progress} />
         </div>
       </section>

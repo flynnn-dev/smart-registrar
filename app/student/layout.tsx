@@ -5,6 +5,7 @@ import {
   toAppUser,
 } from "@/lib/auth/session";
 import { getNotificationInbox } from "@/lib/notifications/query";
+import { getOfficeIdentity } from "@/lib/office/identity";
 import { studentNavigation, studentPageTitles, titleForPath } from "@/lib/navigation";
 
 export default async function StudentLayout({
@@ -12,7 +13,10 @@ export default async function StudentLayout({
 }: LayoutProps<"/student">) {
   const context = await requireStudentContext();
   const pathname = await getRequestPathname();
-  const inbox = await getNotificationInbox(context.userId);
+  const [inbox, identity] = await Promise.all([
+    getNotificationInbox(context.userId),
+    getOfficeIdentity(),
+  ]);
 
   return (
     <AppShell
@@ -20,6 +24,7 @@ export default async function StudentLayout({
       navigation={studentNavigation}
       user={toAppUser(context.profile)}
       inbox={inbox}
+      schoolName={identity.schoolName}
       mobileNav="tabs"
     >
       {children}

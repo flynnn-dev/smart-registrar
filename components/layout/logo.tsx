@@ -8,6 +8,7 @@ type LogoProps = {
   tone?: "default" | "inverse";
   className?: string;
   href?: string;
+  detail?: string;
 };
 
 export function Logo({
@@ -15,6 +16,7 @@ export function Logo({
   tone = "default",
   className,
   href = "/",
+  detail,
 }: LogoProps) {
   const inverse = tone === "inverse";
 
@@ -64,7 +66,7 @@ export function Logo({
           </span>
           {inverse ? null : (
             <span className="block truncate text-[11px] text-muted-foreground">
-              {APP_TAGLINE}
+              {detail ?? APP_TAGLINE}
             </span>
           )}
         </span>

@@ -1,4 +1,5 @@
-import { APP_CONTACT_OFFICE, APP_NAME, APP_SCHOOL_NAME } from "@/lib/brand";
+import { APP_NAME } from "@/lib/brand";
+import type { OfficeIdentity } from "@/lib/office/types";
 import { formatDateTime } from "@/lib/format/datetime";
 import {
   REPORT_PERIOD_LABELS,
@@ -9,19 +10,24 @@ import {
 type ReportPrintHeaderProps = {
   filters: StaffReportFilters;
   report: StaffReportData;
+  identity: OfficeIdentity;
 };
 
-export function ReportPrintHeader({ filters, report }: ReportPrintHeaderProps) {
+export function ReportPrintHeader({
+  filters,
+  report,
+  identity,
+}: ReportPrintHeaderProps) {
   return (
     <header className="mb-8 hidden border-b pb-6 print:block">
       <p className="text-caption uppercase tracking-[0.16em]">
-        {APP_SCHOOL_NAME}
+        {identity.schoolName}
       </p>
       <h2 className="mt-2 text-2xl font-semibold tracking-tight">
         Request Activity Report
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        {APP_NAME} · {APP_CONTACT_OFFICE}
+        {APP_NAME} · {identity.officeName}
       </p>
       <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
         <div>

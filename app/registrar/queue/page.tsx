@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Ticket } from "lucide-react";
 
 import { NextUp } from "@/components/queue/next-up";
 import { NowServing } from "@/components/queue/now-serving";
+import { OfficeWindowNotice } from "@/components/queue/office-window-notice";
 import { QueueActions } from "@/components/queue/queue-actions";
 import { QueueCard } from "@/components/queue/queue-card";
 import { QueueDateNav } from "@/components/queue/queue-date-nav";
@@ -11,8 +13,11 @@ import { QueueStatsRow } from "@/components/queue/queue-stats";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { Button } from "@/components/ui/button";
 import { requireStaffContext } from "@/lib/auth/session";
 import { formatCalendarDate, formatDateTime } from "@/lib/format/datetime";
+import { officeDayStatus } from "@/lib/office/calendar";
+import { getOfficeSchedule } from "@/lib/office/schedule";
 import { getRegistrarQueue } from "@/lib/registrar/queue";
 
 export const metadata: Metadata = {
@@ -32,7 +37,11 @@ export default async function RegistrarQueuePage({
 }: RegistrarQueuePageProps) {
   await requireStaffContext();
   const { date: rawDate } = await searchParams;
-  const data = await getRegistrarQueue(rawDate);
+  const [data, schedule] = await Promise.all([
+    getRegistrarQueue(rawDate),
+    getOfficeSchedule(),
+  ]);
+  const day = officeDayStatus(data.date, schedule.hours, schedule.closedDates);
   const serving = data.entries.find((entry) => entry.status === "serving") ?? null;
   const heading =
     data.date === data.today
@@ -45,6 +54,13 @@ export default async function RegistrarQueuePage({
       <PageHeader
         title="Queue"
         description="Call the next number and keep the registrar window moving."
+        actions={
+          data.date === data.today ? (
+            <Button asChild variant="outline">
+              <Link href="/registrar/board">Waiting-room board</Link>
+            </Button>
+          ) : null
+        }
       />
 
       <QueueDateNav
@@ -52,6 +68,8 @@ export default async function RegistrarQueuePage({
         dates={data.dates}
         current={data.date}
       />
+
+      <OfficeWindowNotice day={day} />
 
       <div className="space-y-2">
         <h3 className="text-section">{heading}</h3>
@@ -65,7 +83,9 @@ export default async function RegistrarQueuePage({
           mode="call-next"
           date={data.date}
           disabled={
-            data.board.waitingCount === 0 || data.board.servingCount > 0
+            !day.open ||
+            data.board.waitingCount === 0 ||
+            data.board.servingCount > 0
           }
         />
         {serving ? (

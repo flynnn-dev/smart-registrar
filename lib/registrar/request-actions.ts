@@ -23,6 +23,14 @@ function toRequestError(message: string): string {
     return "That status change is not allowed.";
   }
 
+  if (message.includes("Add a short note")) {
+    return "Add a short note so the student knows what to correct.";
+  }
+
+  if (message.includes("Remarks must be 500")) {
+    return "Remarks must be 500 characters or fewer.";
+  }
+
   return "We could not update that request. Please try again.";
 }
 
@@ -50,7 +58,7 @@ export async function updateStaffRequestStatus(
   const supabase = await createSupabaseServerClient();
   const { data: current, error: loadError } = await supabase
     .from("document_requests")
-    .select("id, status, remarks")
+    .select("id, status")
     .eq("id", requestId)
     .maybeSingle();
 
@@ -66,23 +74,14 @@ export async function updateStaffRequestStatus(
     return { ok: true };
   }
 
-  const { data, error } = await supabase
-    .from("document_requests")
-    .update({
-      status: nextStatus,
-      remarks: note || current.remarks,
-    })
-    .eq("id", current.id)
-    .eq("status", current.status)
-    .select("id")
-    .maybeSingle();
+  const { error } = await supabase.rpc("staff_update_request_status", {
+    p_request_id: current.id,
+    p_status: nextStatus,
+    p_note: note || null,
+  });
 
   if (error) {
     return { error: toRequestError(error.message) };
-  }
-
-  if (!data) {
-    return { error: "That request was updated by someone else. Refresh and try again." };
   }
 
   revalidateRequestViews(requestId);

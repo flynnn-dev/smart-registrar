@@ -10,11 +10,16 @@ import {
 } from "@/lib/format/datetime";
 import { buildRequestProgress } from "@/lib/requests/progress";
 import type { RequestHistoryEvent } from "@/lib/requests/progress";
+import { expectedReadyDate, isRequestOverdue } from "@/lib/requests/sla";
 import {
   REQUEST_PAGE_SIZE,
   type StaffRequestFilters,
 } from "@/lib/registrar/request-filters";
-import type { AppointmentStatus, RequestStatus } from "@/lib/status";
+import {
+  ACTIVE_REQUEST_STATUSES,
+  type AppointmentStatus,
+  type RequestStatus,
+} from "@/lib/status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type StaffRequestSummary = {
@@ -27,6 +32,9 @@ export type StaffRequestSummary = {
   studentUserId: string | null;
   studentName: string;
   studentCampusId: string | null;
+  processingDays: number;
+  expectedReadyOn: string;
+  overdue: boolean;
 };
 
 export type StaffRequestDetail = StaffRequestSummary & {
@@ -39,6 +47,7 @@ export type StaffRequestDetail = StaffRequestSummary & {
   appointmentStatus: AppointmentStatus | null;
   queueNumber: string | null;
   queueDate: string | null;
+  correctionNote: string | null;
   history: RequestHistoryEvent[];
   progress: ReturnType<typeof buildRequestProgress>;
 };
@@ -64,7 +73,10 @@ type RequestListRow = {
   request_number: string;
   status: RequestStatus;
   submitted_at: string;
-  document_types: { name: string } | { name: string }[] | null;
+  document_types:
+    | { name: string; processing_days: number }
+    | { name: string; processing_days: number }[]
+    | null;
   appointments: {
     appointment_date: string;
     appointment_time: string;
@@ -80,6 +92,7 @@ type RequestListRow = {
 type RequestDetailRow = RequestListRow & {
   purpose: string | null;
   remarks: string | null;
+  correction_note: string | null;
   updated_at: string;
   completed_at: string | null;
   queue_entries:
@@ -139,14 +152,24 @@ function toSummary(row: RequestListRow): StaffRequestSummary {
     studentUserId: profile?.id ?? null,
     studentName: profile?.full_name?.trim() || "Student",
     studentCampusId: profile?.student_id ?? null,
+    processingDays: documentType?.processing_days ?? 0,
+    expectedReadyOn: expectedReadyDate(
+      row.submitted_at,
+      documentType?.processing_days ?? 0
+    ),
+    overdue: isRequestOverdue(
+      row.status,
+      row.submitted_at,
+      documentType?.processing_days ?? 0
+    ),
   };
 }
 
 const LIST_SELECT =
-  "id, request_number, status, submitted_at, document_types(name), appointments(appointment_date, appointment_time, status), profiles!document_requests_student_id_fkey(id, full_name, student_id)";
+  "id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), appointments(appointment_date, appointment_time, status), profiles!document_requests_student_id_fkey(id, full_name, student_id)";
 
 const DETAIL_SELECT =
-  "id, request_number, status, purpose, remarks, submitted_at, updated_at, completed_at, document_types(name), appointments(appointment_date, appointment_time, status), queue_entries(queue_number, queue_date), profiles!document_requests_student_id_fkey(id, full_name, student_id, email, phone)";
+  "id, request_number, status, purpose, remarks, correction_note, submitted_at, updated_at, completed_at, document_types!document_requests_document_type_id_fkey(name, processing_days), appointments(appointment_date, appointment_time, status), queue_entries(queue_number, queue_date), profiles!document_requests_student_id_fkey(id, full_name, student_id, email, phone)";
 
 function dateBounds(filter: StaffRequestFilters["date"]): {
   start?: string;
@@ -239,8 +262,46 @@ export async function getStaffRequestList(
         ? "status"
         : "submitted_at";
 
+  if (filters.overdue) {
+    if (
+      filters.status !== "all" &&
+      !ACTIVE_REQUEST_STATUSES.includes(
+        filters.status as (typeof ACTIVE_REQUEST_STATUSES)[number]
+      )
+    ) {
+      const typesResult = await supabase
+        .from("document_types")
+        .select("id, name")
+        .order("name");
+
+      if (typesResult.error) {
+        throw new Error(
+          `Unable to load document types: ${typesResult.error.message}`
+        );
+      }
+
+      return {
+        requests: [],
+        total: 0,
+        page: filters.page,
+        pageCount: 1,
+        documentTypes: typesResult.data ?? [],
+      };
+    }
+
+    if (filters.status === "all") {
+      query = query.in("status", [...ACTIVE_REQUEST_STATUSES]);
+    }
+  }
+
+  const listQuery = filters.overdue
+    ? query.order(sortColumn, { ascending: filters.sort !== "submitted" }).limit(300)
+    : query
+        .order(sortColumn, { ascending: filters.sort !== "submitted" })
+        .range(from, to);
+
   const [listResult, typesResult] = await Promise.all([
-    query.order(sortColumn, { ascending: filters.sort !== "submitted" }).range(from, to),
+    listQuery,
     supabase.from("document_types").select("id, name").order("name"),
   ]);
 
@@ -254,10 +315,17 @@ export async function getStaffRequestList(
     );
   }
 
-  const total = listResult.count ?? 0;
+  const mapped = ((listResult.data ?? []) as RequestListRow[]).map(toSummary);
+  const visible = filters.overdue
+    ? mapped.filter((request) => request.overdue)
+    : mapped;
+  const total = filters.overdue ? visible.length : (listResult.count ?? 0);
+  const requests = filters.overdue
+    ? visible.slice(from, from + REQUEST_PAGE_SIZE)
+    : visible;
 
   return {
-    requests: ((listResult.data ?? []) as RequestListRow[]).map(toSummary),
+    requests,
     total,
     page: filters.page,
     pageCount: Math.max(1, Math.ceil(total / REQUEST_PAGE_SIZE)),
@@ -269,7 +337,7 @@ export async function getStaffRequestDetail(
   requestId: string
 ): Promise<StaffRequestDetail | null> {
   const supabase = await createSupabaseServerClient();
-  const [requestResult, historyResult] = await Promise.all([
+  const [requestResult, historyResult, notesResult] = await Promise.all([
     supabase
       .from("document_requests")
       .select(DETAIL_SELECT)
@@ -277,9 +345,15 @@ export async function getStaffRequestDetail(
       .maybeSingle(),
     supabase
       .from("request_status_history")
-      .select("id, old_status, new_status, remarks, created_at")
+      .select(
+        "id, old_status, new_status, remarks, created_at, actor:profiles!request_status_history_changed_by_fkey(full_name)"
+      )
       .eq("request_id", requestId)
       .order("created_at", { ascending: true }),
+    supabase
+      .from("request_staff_notes")
+      .select("history_id, note")
+      .eq("request_id", requestId),
   ]);
 
   if (requestResult.error) {
@@ -292,6 +366,10 @@ export async function getStaffRequestDetail(
     );
   }
 
+  if (notesResult.error) {
+    throw new Error(`Unable to load staff notes: ${notesResult.error.message}`);
+  }
+
   if (!requestResult.data) {
     return null;
   }
@@ -300,13 +378,26 @@ export async function getStaffRequestDetail(
   const appointment = one(row.appointments);
   const profile = one(row.profiles);
   const queue = pickQueue(row.queue_entries, appointment?.appointment_date);
-  const history = (historyResult.data ?? []).map((event) => ({
-    id: event.id,
-    oldStatus: event.old_status,
-    newStatus: event.new_status,
-    remarks: event.remarks,
-    createdAt: event.created_at,
-  }));
+  const notesByHistory = new Map(
+    (notesResult.data ?? [])
+      .filter((note) => note.history_id)
+      .map((note) => [note.history_id as string, note.note])
+  );
+  const history = (historyResult.data ?? []).map((event) => {
+    const actor = one(
+      event.actor as { full_name: string | null } | { full_name: string | null }[] | null
+    );
+
+    return {
+      id: event.id,
+      oldStatus: event.old_status,
+      newStatus: event.new_status,
+      remarks: event.remarks,
+      createdAt: event.created_at,
+      actorName: actor?.full_name?.trim() || null,
+      staffNote: notesByHistory.get(event.id) ?? null,
+    };
+  });
 
   return {
     ...toSummary(row),
@@ -319,6 +410,7 @@ export async function getStaffRequestDetail(
     appointmentStatus: appointment?.status ?? null,
     queueNumber: queue?.queue_number ?? null,
     queueDate: queue?.queue_date ?? null,
+    correctionNote: row.correction_note,
     history,
     progress: buildRequestProgress(row.status, history, row.submitted_at),
   };

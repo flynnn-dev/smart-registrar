@@ -49,6 +49,7 @@ export function RequestFilters({
         {filters.sort !== "submitted" ? (
           <input type="hidden" name="sort" value={filters.sort} />
         ) : null}
+        {filters.overdue ? <input type="hidden" name="overdue" value="1" /> : null}
         <div className="space-y-1.5">
           <Label htmlFor="request-search">Search</Label>
           <Input
@@ -81,6 +82,20 @@ export function RequestFilters({
             {status === "all" ? "All statuses" : REQUEST_STATUS_LABELS[status]}
           </Link>
         ))}
+      </ChipRow>
+
+      <ChipRow label="Exceptions">
+        <Link
+          href={staffRequestsHref({ ...filters, overdue: !filters.overdue, page: 1 })}
+          className={cn(
+            buttonVariants({
+              variant: filters.overdue ? "default" : "outline",
+              size: "sm",
+            })
+          )}
+        >
+          Overdue
+        </Link>
       </ChipRow>
 
       <ChipRow label="Submitted date">

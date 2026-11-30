@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { RequestCaseTimeline } from "@/components/requests/request-case-timeline";
 import { RequestProgress } from "@/components/requests/request-progress";
 import { RequestStatusActions } from "@/components/requests/request-status-actions";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { requireStaffContext } from "@/lib/auth/session";
-import { formatDateTime } from "@/lib/format/datetime";
+import { formatCalendarDate, formatDateTime } from "@/lib/format/datetime";
 import { REQUEST_ID_PATTERN } from "@/lib/requests/types";
 import { getStaffRequestDetail } from "@/lib/registrar/requests";
 import { APPOINTMENT_STATUS_LABELS } from "@/lib/status";
@@ -58,13 +59,29 @@ export default async function RegistrarRequestDetailPage({
     <div className="space-y-8">
       <PageHeader
         title={request.requestNumber}
-        description={request.documentName}
+        description={`${request.documentName} · Expected ${formatCalendarDate(request.expectedReadyOn)}${request.overdue ? " · Overdue" : ""}`}
         actions={
-          <Button asChild variant="outline">
-            <Link href="/registrar/requests">All requests</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href={`/registrar/requests/${request.id}/slip`}>Claim slip</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/registrar/requests">All requests</Link>
+            </Button>
+          </div>
         }
       />
+
+      <section className="surface-card px-5 py-6 sm:px-8">
+        <h3 className="text-section">Case history</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Student-visible notes stay on the request. Staff notes stay on this
+          timeline.
+        </p>
+        <div className="mt-6">
+          <RequestCaseTimeline events={request.history} showStaffNotes />
+        </div>
+      </section>
 
       <section className="surface-card overflow-hidden">
         <div className="flex flex-col gap-4 border-b px-5 py-5 sm:flex-row sm:items-start sm:justify-between sm:px-8">
@@ -163,9 +180,15 @@ export default async function RegistrarRequestDetailPage({
           <div>
             <dt className="text-caption">Remarks</dt>
             <dd className="mt-1 text-sm leading-6 text-muted-foreground">
-              {request.remarks || "No remarks yet."}
+              {request.remarks || "No student notes yet."}
             </dd>
           </div>
+          {request.correctionNote ? (
+            <div>
+              <dt className="text-caption">Correction sent to the student</dt>
+              <dd className="mt-1 text-sm leading-6">{request.correctionNote}</dd>
+            </div>
+          ) : null}
         </dl>
       </section>
 

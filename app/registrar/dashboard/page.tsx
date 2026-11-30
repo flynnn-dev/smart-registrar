@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { RegistrarStatCards } from "@/components/dashboard/registrar-stat-cards";
+import { RegistrarWorkbench } from "@/components/dashboard/registrar-workbench";
 import { RequestActivity } from "@/components/dashboard/request-activity";
-import { TodayWindow } from "@/components/dashboard/today-window";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { requireStaffContext } from "@/lib/auth/session";
@@ -37,7 +37,11 @@ export default async function RegistrarDashboardPage() {
       />
 
       <RegistrarStatCards stats={dashboard.stats} />
-      <TodayWindow today={dashboard.today} />
+      <RegistrarWorkbench
+        today={dashboard.today}
+        overdue={dashboard.overdue}
+        nextAppointments={dashboard.nextAppointments}
+      />
       <RequestActivity data={dashboard} />
     </div>
   );

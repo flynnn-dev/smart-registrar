@@ -8,6 +8,7 @@ import { ReportSummary } from "@/components/reports/report-summary";
 import { ReportTables } from "@/components/reports/report-tables";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireStaffContext } from "@/lib/auth/session";
+import { getOfficeIdentity } from "@/lib/office/identity";
 import { parseStaffReportFilters } from "@/lib/registrar/report-filters";
 import { getStaffReportData } from "@/lib/registrar/reports";
 
@@ -30,7 +31,10 @@ export default async function RegistrarReportsPage({
 }: RegistrarReportsPageProps) {
   await requireStaffContext();
   const filters = parseStaffReportFilters(await searchParams);
-  const report = await getStaffReportData(filters);
+  const [report, identity] = await Promise.all([
+    getStaffReportData(filters),
+    getOfficeIdentity(),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -42,7 +46,7 @@ export default async function RegistrarReportsPage({
         />
       </div>
 
-      <ReportPrintHeader filters={filters} report={report} />
+      <ReportPrintHeader filters={filters} report={report} identity={identity} />
       <ReportFilters filters={filters} />
       <ReportSummary report={report} />
       <ReportCharts report={report} />

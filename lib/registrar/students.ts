@@ -1,6 +1,7 @@
 import "server-only";
 
 import { formatAppointmentSlot, schoolCalendarDate } from "@/lib/format/datetime";
+import { expectedReadyDate, isRequestOverdue } from "@/lib/requests/sla";
 import {
   STUDENT_PAGE_SIZE,
   type StaffStudentFilters,
@@ -48,7 +49,10 @@ type RequestEmbed = {
   request_number: string;
   status: RequestStatus;
   submitted_at: string;
-  document_types: { name: string } | { name: string }[] | null;
+  document_types:
+    | { name: string; processing_days?: number }
+    | { name: string; processing_days?: number }[]
+    | null;
   appointments?: AppointmentEmbed | AppointmentEmbed[] | null;
 };
 
@@ -113,7 +117,7 @@ function toSummary(row: StudentRow): StaffStudentSummary {
 }
 
 const STUDENT_LIST_SELECT =
-  "id, student_id, full_name, email, phone, document_requests(id, request_number, status, submitted_at, document_types(name))";
+  "id, student_id, full_name, email, phone, document_requests(id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days))";
 
 export async function getStaffStudentList(
   filters: StaffStudentFilters
@@ -161,7 +165,7 @@ export async function getStaffStudentDetail(
     supabase
       .from("profiles")
       .select(
-        "id, student_id, full_name, email, phone, document_requests(id, request_number, status, submitted_at, document_types(name), appointments(appointment_date, appointment_time, status))"
+        "id, student_id, full_name, email, phone, document_requests(id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), appointments(appointment_date, appointment_time, status))"
       )
       .eq("id", studentId)
       .eq("role", "student")
@@ -169,7 +173,7 @@ export async function getStaffStudentDetail(
     supabase
       .from("appointments")
       .select(
-        "id, appointment_date, appointment_time, status, document_requests(request_number, document_types(name))"
+        "id, appointment_date, appointment_time, status, document_requests(request_number, document_types!document_requests_document_type_id_fkey(name))"
       )
       .eq("student_id", studentId)
       .in("status", ["scheduled", "checked_in"])
@@ -199,10 +203,13 @@ export async function getStaffStudentDetail(
     .map((request) => {
       const appointment = one(request.appointments ?? null);
 
+      const documentType = one(request.document_types);
+      const processingDays = documentType?.processing_days ?? 0;
+
       return {
         id: request.id,
         requestNumber: request.request_number,
-        documentName: documentName(request.document_types),
+        documentName: documentType?.name ?? "Registrar document",
         status: request.status,
         submittedAt: request.submitted_at,
         appointmentLabel: appointment
@@ -214,6 +221,13 @@ export async function getStaffStudentDetail(
         studentUserId: row.id,
         studentName: summary.name,
         studentCampusId: summary.campusId,
+        processingDays,
+        expectedReadyOn: expectedReadyDate(request.submitted_at, processingDays),
+        overdue: isRequestOverdue(
+          request.status,
+          request.submitted_at,
+          processingDays
+        ),
       } satisfies StaffRequestSummary;
     });
 

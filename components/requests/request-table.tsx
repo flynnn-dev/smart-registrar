@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import { buttonVariants } from "@/components/ui/button";
-import { formatDateTime } from "@/lib/format/datetime";
+import { formatCalendarDate, formatDateTime } from "@/lib/format/datetime";
 import type { StaffRequestSummary } from "@/lib/registrar/requests";
 import { cn } from "@/lib/utils";
 
@@ -61,7 +61,14 @@ export function RequestTable({
                     </>
                   )}
                 </div>
-                <StatusBadge kind="request" status={request.status} />
+                <div className="flex flex-col items-end gap-1">
+                  <StatusBadge kind="request" status={request.status} />
+                  {request.overdue ? (
+                    <span className="text-[10px] font-medium text-status-warning">
+                      Overdue
+                    </span>
+                  ) : null}
+                </div>
               </div>
               <p className="text-sm text-muted-foreground">
                 {request.documentName}
@@ -69,6 +76,7 @@ export function RequestTable({
               <p className="text-caption">
                 {formatDateTime(request.submittedAt)}
                 {request.appointmentLabel ? ` · ${request.appointmentLabel}` : ""}
+                {` · Expected ${formatCalendarDate(request.expectedReadyOn)}`}
               </p>
             </article>
           </Link>
@@ -110,9 +118,17 @@ export function RequestTable({
                 </td>
                 <td className="px-4 py-3">
                   <StatusBadge kind="request" status={request.status} />
+                  {request.overdue ? (
+                    <p className="mt-1 text-[10px] font-medium text-status-warning">
+                      Overdue
+                    </p>
+                  ) : null}
                 </td>
                 <td className="px-4 py-3">
                   {formatDateTime(request.submittedAt)}
+                  <p className="text-caption">
+                    Expected {formatCalendarDate(request.expectedReadyOn)}
+                  </p>
                 </td>
                 <td className="px-4 py-3">
                   <Link

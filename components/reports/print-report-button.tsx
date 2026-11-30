@@ -4,7 +4,11 @@ import { Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-export function PrintReportButton() {
+export function PrintReportButton({
+  label = "Print report",
+}: {
+  label?: string;
+}) {
   return (
     <Button
       type="button"
@@ -13,7 +17,7 @@ export function PrintReportButton() {
       onClick={() => window.print()}
     >
       <Printer />
-      Print report
+      {label}
     </Button>
   );
 }

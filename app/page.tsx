@@ -10,6 +10,7 @@ import { PublicFooter } from "@/components/landing/public-footer";
 import { ServicesSection } from "@/components/landing/services-section";
 import { WhySection } from "@/components/landing/why-section";
 import { PublicHeader } from "@/components/layout/public-header";
+import { getOfficeIdentity } from "@/lib/office/identity";
 import { homePathForRole } from "@/lib/auth/paths";
 import { getAuthContext } from "@/lib/auth/session";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
@@ -33,16 +34,20 @@ export default async function HomePage() {
     redirect(homePathForRole(context.profile.role));
   }
 
-  const [documentTypes, officeHours] = await Promise.all([
+  const [documentTypes, officeHours, identity] = await Promise.all([
     getPublicDocumentTypes(),
     getPublicOfficeHours(),
+    getOfficeIdentity(),
   ]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <PublicHeader showSectionLinks />
       <main>
-        <LandingHero />
+        <LandingHero
+          schoolName={identity.schoolName}
+          officeName={identity.officeName}
+        />
         <WhySection />
         <ProcessSection />
         <ProductPreviewSection />
@@ -50,7 +55,10 @@ export default async function HomePage() {
         <FaqSection />
         <CtaSection />
       </main>
-      <PublicFooter officeHours={summarizeOfficeHours(officeHours)} />
+      <PublicFooter
+        officeHours={summarizeOfficeHours(officeHours)}
+        identity={identity}
+      />
     </div>
   );
 }

@@ -68,17 +68,40 @@ export const studentTabNavigation: NavItem[] = [
   { href: "/student/requests", label: "Requests", icon: "requests" },
   { href: "/student/requests/new", label: "New", icon: "requestNew" },
   { href: "/student/queue", label: "Queue", icon: "queue" },
-  { href: "/student/appointments", label: "Appts", icon: "appointments" },
 ];
 
-export const registrarNavigation: NavItem[] = [
-  { href: "/registrar/dashboard", label: "Dashboard", icon: "dashboard" },
-  { href: "/registrar/requests", label: "Requests", icon: "requests" },
-  { href: "/registrar/queue", label: "Queue", icon: "queue" },
-  { href: "/registrar/appointments", label: "Appointments", icon: "appointments" },
-  { href: "/registrar/students", label: "Students", icon: "students" },
-  { href: "/registrar/documents", label: "Documents", icon: "documents" },
-  { href: "/registrar/reports", label: "Reports", icon: "reports" },
-  { href: "/registrar/transactions", label: "Transactions", icon: "transactions" },
-  { href: "/registrar/settings", label: "Settings", icon: "settings" },
+export type NavGroup = {
+  label: string;
+  items: NavItem[];
+};
+
+export const registrarNavigationGroups: NavGroup[] = [
+  {
+    label: "Today",
+    items: [
+      { href: "/registrar/dashboard", label: "Dashboard", icon: "dashboard" },
+      { href: "/registrar/queue", label: "Queue", icon: "queue" },
+      { href: "/registrar/appointments", label: "Appointments", icon: "appointments" },
+    ],
+  },
+  {
+    label: "Records",
+    items: [
+      { href: "/registrar/requests", label: "Requests", icon: "requests" },
+      { href: "/registrar/students", label: "Students", icon: "students" },
+      { href: "/registrar/documents", label: "Documents", icon: "documents" },
+      { href: "/registrar/transactions", label: "Transactions", icon: "transactions" },
+    ],
+  },
+  {
+    label: "Office",
+    items: [
+      { href: "/registrar/reports", label: "Reports", icon: "reports" },
+      { href: "/registrar/settings", label: "Settings", icon: "settings" },
+    ],
+  },
 ];
+
+export const registrarNavigation: NavItem[] = registrarNavigationGroups.flatMap(
+  (group) => group.items
+);

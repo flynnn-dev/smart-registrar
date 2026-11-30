@@ -1,6 +1,7 @@
 import "server-only";
 
 import { formatAppointmentSlot } from "@/lib/format/datetime";
+import { expectedReadyDate, isRequestOverdue } from "@/lib/requests/sla";
 import { buildRequestProgress } from "@/lib/requests/progress";
 import type { RequestDetail, RequestSummary } from "@/lib/requests/types";
 import { isActiveRequestStatus, type AppointmentStatus, type RequestStatus } from "@/lib/status";
@@ -17,10 +18,14 @@ type RequestQueryRow = {
   status: RequestStatus;
   purpose: string | null;
   remarks: string | null;
+  correction_note: string | null;
   submitted_at: string;
   updated_at: string;
   completed_at: string | null;
-  document_types: { name: string } | { name: string }[] | null;
+  document_types:
+    | { name: string; processing_days: number }
+    | { name: string; processing_days: number }[]
+    | null;
   appointments: {
     appointment_date: string;
     appointment_time: string;
@@ -30,6 +35,9 @@ type RequestQueryRow = {
     appointment_time: string;
     status: AppointmentStatus;
   }[] | null;
+  request_documents?:
+    | { document_types: { name: string } | { name: string }[] | null }[]
+    | null;
   queue_entries:
     | { queue_number: string; queue_date: string }
     | { queue_number: string; queue_date: string }[]
@@ -68,7 +76,16 @@ function pickQueue(
 }
 
 const REQUEST_SELECT =
-  "id, request_number, status, purpose, remarks, submitted_at, updated_at, completed_at, document_types(name), appointments(appointment_date, appointment_time, status), queue_entries(queue_number, queue_date)";
+  "id, request_number, status, purpose, remarks, correction_note, submitted_at, updated_at, completed_at, document_types!document_requests_document_type_id_fkey(name, processing_days), request_documents(document_types(name)), appointments(appointment_date, appointment_time, status), queue_entries(queue_number, queue_date)";
+
+function documentLabel(row: RequestQueryRow): string {
+  const primary = one(row.document_types)?.name ?? "Registrar document";
+  const extras = (Array.isArray(row.request_documents) ? row.request_documents : [])
+    .map((item) => one(item.document_types)?.name)
+    .filter((name): name is string => Boolean(name) && name !== primary);
+
+  return [primary, ...extras].join(", ");
+}
 
 function toSummary(row: RequestQueryRow): RequestSummary {
   const documentType = one(row.document_types);
@@ -78,7 +95,7 @@ function toSummary(row: RequestQueryRow): RequestSummary {
   return {
     id: row.id,
     requestNumber: row.request_number,
-    documentName: documentType?.name ?? "Registrar document",
+    documentName: documentLabel(row),
     status: row.status,
     purpose: row.purpose,
     submittedAt: row.submitted_at,
@@ -89,6 +106,15 @@ function toSummary(row: RequestQueryRow): RequestSummary {
         )
       : null,
     queueNumber: queue?.queue_number ?? null,
+    expectedReadyOn: expectedReadyDate(
+      row.submitted_at,
+      documentType?.processing_days ?? 0
+    ),
+    overdue: isRequestOverdue(
+      row.status,
+      row.submitted_at,
+      documentType?.processing_days ?? 0
+    ),
   };
 }
 
@@ -161,6 +187,7 @@ export async function getStudentRequestDetail(
   return {
     ...toSummary(row),
     remarks: row.remarks,
+    correctionNote: row.correction_note,
     completedAt: row.completed_at,
     updatedAt: row.updated_at,
     appointmentStatus: appointment?.status ?? null,
