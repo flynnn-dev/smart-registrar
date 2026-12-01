@@ -140,7 +140,7 @@ export default async function RegistrarRequestDetailPage({
             <h3 className="text-section">Request</h3>
             <dl className="mt-4 grid gap-4">
               <div>
-                <dt className="text-caption">Document</dt>
+                <dt className="text-caption">Documents</dt>
                 <dd className="mt-1 text-sm font-medium">{request.documentName}</dd>
               </div>
               <div>

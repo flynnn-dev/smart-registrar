@@ -176,7 +176,7 @@ export function OfficeSettingsForm({
           {week.map((day, index) => (
             <div
               key={day.dayOfWeek}
-              className="grid gap-3 rounded-lg border p-3 md:grid-cols-[9rem_auto_1fr_1fr_6rem_6rem] md:items-end"
+              className="grid min-w-0 gap-3 rounded-lg border p-3 sm:grid-cols-2 xl:grid-cols-[9rem_auto_minmax(0,1fr)_minmax(0,1fr)_6rem_6rem] xl:items-end"
             >
               <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
                 <input
@@ -188,13 +188,14 @@ export function OfficeSettingsForm({
                 />
                 {WEEKDAY_LABELS[day.dayOfWeek]}
               </label>
-              <span className="hidden text-caption md:block">
+              <span className="hidden text-caption xl:block">
                 {day.isActive ? "Open" : "Closed"}
               </span>
               <div className="space-y-1.5">
                 <Label htmlFor={`open-${day.dayOfWeek}`}>Opens</Label>
                 <Input
                   id={`open-${day.dayOfWeek}`}
+                  className="min-w-0"
                   type="time"
                   value={day.startTime}
                   onChange={(event) =>
@@ -206,6 +207,7 @@ export function OfficeSettingsForm({
                 <Label htmlFor={`close-${day.dayOfWeek}`}>Closes</Label>
                 <Input
                   id={`close-${day.dayOfWeek}`}
+                  className="min-w-0"
                   type="time"
                   value={day.endTime}
                   onChange={(event) =>
@@ -217,6 +219,7 @@ export function OfficeSettingsForm({
                 <Label htmlFor={`slot-${day.dayOfWeek}`}>Minutes</Label>
                 <Input
                   id={`slot-${day.dayOfWeek}`}
+                  className="min-w-0"
                   type="number"
                   min={10}
                   max={120}
@@ -230,6 +233,7 @@ export function OfficeSettingsForm({
                 <Label htmlFor={`cap-${day.dayOfWeek}`}>Per slot</Label>
                 <Input
                   id={`cap-${day.dayOfWeek}`}
+                  className="min-w-0"
                   type="number"
                   min={1}
                   max={50}

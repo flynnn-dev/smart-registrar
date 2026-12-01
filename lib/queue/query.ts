@@ -1,3 +1,8 @@
+import {
+  REQUEST_DOCUMENT_EMBED,
+  requestDocumentLabel,
+  type RequestDocumentEmbed,
+} from "@/lib/requests/document-label";
 import type { QueueStatus } from "@/lib/status";
 import type { QueueBoard, QueueRecord } from "@/lib/queue/types";
 import { emptyQueueBoard } from "@/lib/queue/types";
@@ -18,6 +23,7 @@ export type QueueQueryRow = {
           | { full_name: string | null; student_id: string | null }[]
           | null;
         document_types: { name: string } | { name: string }[] | null;
+        request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
       }
     | {
         request_number: string;
@@ -26,6 +32,7 @@ export type QueueQueryRow = {
           | { full_name: string | null; student_id: string | null }[]
           | null;
         document_types: { name: string } | { name: string }[] | null;
+        request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
       }[]
     | null;
 };
@@ -59,7 +66,6 @@ export function toQueueRecord(
 ): QueueRecord {
   const request = one(row.document_requests);
   const profile = one(request?.profiles);
-  const documentType = one(request?.document_types);
 
   return {
     id: row.id,
@@ -72,7 +78,9 @@ export function toQueueRecord(
     studentId: profile?.student_id ?? null,
     requestId: row.request_id,
     requestNumber: request?.request_number ?? null,
-    documentName: documentType?.name ?? null,
+    documentName: request
+      ? requestDocumentLabel(request.document_types, request.request_documents)
+      : null,
   };
 }
 
@@ -120,4 +128,4 @@ export function toQueueBoard(date: string, row?: QueueBoardRow | null): QueueBoa
 }
 
 export const QUEUE_SELECT =
-  "id, queue_date, queue_number, status, called_at, completed_at, request_id, document_requests(request_number, profiles(full_name, student_id), document_types!document_requests_document_type_id_fkey(name))";
+  `id, queue_date, queue_number, status, called_at, completed_at, request_id, document_requests(request_number, profiles(full_name, student_id), document_types!document_requests_document_type_id_fkey(name), ${REQUEST_DOCUMENT_EMBED})`;

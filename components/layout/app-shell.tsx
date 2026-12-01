@@ -32,7 +32,7 @@ export function AppShell({
   return (
     <div
       className={cn(
-        "flex h-dvh overflow-hidden bg-background [--app-tabbar:0px] print:h-auto print:overflow-visible",
+        "fixed inset-0 flex overflow-hidden bg-background [--app-tabbar:0px] print:static print:inset-auto print:h-auto print:overflow-visible",
         useTabs &&
           "max-md:[--app-tabbar:calc(3.75rem+env(safe-area-inset-bottom))]"
       )}

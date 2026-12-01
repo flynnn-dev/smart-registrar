@@ -1,6 +1,11 @@
 import "server-only";
 
 import { formatAppointmentSlot, schoolCalendarDate } from "@/lib/format/datetime";
+import {
+  REQUEST_DOCUMENT_EMBED,
+  requestDocumentLabel,
+  type RequestDocumentEmbed,
+} from "@/lib/requests/document-label";
 import { expectedReadyDate, isRequestOverdue } from "@/lib/requests/sla";
 import {
   STUDENT_PAGE_SIZE,
@@ -53,6 +58,7 @@ type RequestEmbed = {
     | { name: string; processing_days?: number }
     | { name: string; processing_days?: number }[]
     | null;
+  request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
   appointments?: AppointmentEmbed | AppointmentEmbed[] | null;
 };
 
@@ -81,10 +87,11 @@ function requestRows(value: StudentRow["document_requests"]): RequestEmbed[] {
   return Array.isArray(value) ? value : [value];
 }
 
-function documentName(
-  value: RequestEmbed["document_types"]
-): string {
-  return one(value)?.name ?? "Registrar document";
+function documentName(request: {
+  document_types: RequestEmbed["document_types"];
+  request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
+}): string {
+  return requestDocumentLabel(request.document_types, request.request_documents);
 }
 
 function toSummary(row: StudentRow): StaffStudentSummary {
@@ -104,7 +111,7 @@ function toSummary(row: StudentRow): StaffStudentSummary {
       ? {
           id: latest.id,
           requestNumber: latest.request_number,
-          documentName: documentName(latest.document_types),
+          documentName: documentName(latest),
           status: latest.status,
         }
       : null,
@@ -117,7 +124,7 @@ function toSummary(row: StudentRow): StaffStudentSummary {
 }
 
 const STUDENT_LIST_SELECT =
-  "id, student_id, full_name, email, phone, document_requests(id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days))";
+  `id, student_id, full_name, email, phone, document_requests(id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), ${REQUEST_DOCUMENT_EMBED})`;
 
 export async function getStaffStudentList(
   filters: StaffStudentFilters
@@ -165,7 +172,7 @@ export async function getStaffStudentDetail(
     supabase
       .from("profiles")
       .select(
-        "id, student_id, full_name, email, phone, document_requests(id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), appointments(appointment_date, appointment_time, status))"
+        `id, student_id, full_name, email, phone, document_requests(id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), ${REQUEST_DOCUMENT_EMBED}, appointments(appointment_date, appointment_time, status))`
       )
       .eq("id", studentId)
       .eq("role", "student")
@@ -173,7 +180,7 @@ export async function getStaffStudentDetail(
     supabase
       .from("appointments")
       .select(
-        "id, appointment_date, appointment_time, status, document_requests(request_number, document_types!document_requests_document_type_id_fkey(name))"
+        `id, appointment_date, appointment_time, status, document_requests(request_number, document_types!document_requests_document_type_id_fkey(name), ${REQUEST_DOCUMENT_EMBED})`
       )
       .eq("student_id", studentId)
       .in("status", ["scheduled", "checked_in"])
@@ -209,7 +216,7 @@ export async function getStaffStudentDetail(
       return {
         id: request.id,
         requestNumber: request.request_number,
-        documentName: documentType?.name ?? "Registrar document",
+        documentName: documentName(request),
         status: request.status,
         submittedAt: request.submitted_at,
         appointmentLabel: appointment
@@ -240,10 +247,12 @@ export async function getStaffStudentDetail(
           | {
               request_number: string;
               document_types: { name: string } | { name: string }[] | null;
+              request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
             }
           | {
               request_number: string;
               document_types: { name: string } | { name: string }[] | null;
+              request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
             }[]
           | null
       );
@@ -258,7 +267,7 @@ export async function getStaffStudentDetail(
           appointment.appointment_time
         ),
         requestNumber: linked?.request_number ?? null,
-        documentName: linked ? documentName(linked.document_types) : null,
+        documentName: linked ? documentName(linked) : null,
       };
     }),
   };

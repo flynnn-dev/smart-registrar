@@ -1,3 +1,8 @@
+import {
+  REQUEST_DOCUMENT_EMBED,
+  requestDocumentLabel,
+  type RequestDocumentEmbed,
+} from "@/lib/requests/document-label";
 import type { AppointmentStatus } from "@/lib/status";
 import type { AppointmentRecord } from "@/lib/appointments/types";
 
@@ -14,10 +19,12 @@ export type AppointmentQueryRow = {
     | {
         request_number: string;
         document_types: { name: string } | { name: string }[] | null;
+        request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
       }
     | {
         request_number: string;
         document_types: { name: string } | { name: string }[] | null;
+        request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
       }[]
     | null;
 };
@@ -36,7 +43,6 @@ export function toAppointmentRecord(
 ): AppointmentRecord {
   const profile = one(row.profiles);
   const request = one(row.document_requests);
-  const documentType = one(request?.document_types);
 
   return {
     id: row.id,
@@ -46,9 +52,11 @@ export function toAppointmentRecord(
     studentName: profile?.full_name?.trim() || fallbackName,
     studentId: profile?.student_id ?? null,
     requestNumber: request?.request_number ?? null,
-    documentName: documentType?.name ?? null,
+    documentName: request
+      ? requestDocumentLabel(request.document_types, request.request_documents)
+      : null,
   };
 }
 
 export const APPOINTMENT_SELECT =
-  "id, appointment_date, appointment_time, status, profiles(full_name, student_id), document_requests(request_number, document_types!document_requests_document_type_id_fkey(name))";
+  `id, appointment_date, appointment_time, status, profiles(full_name, student_id), document_requests(request_number, document_types!document_requests_document_type_id_fkey(name), ${REQUEST_DOCUMENT_EMBED})`;

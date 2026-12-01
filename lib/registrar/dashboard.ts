@@ -9,6 +9,12 @@ import {
   toSchoolCalendarDate,
 } from "@/lib/format/datetime";
 import { boardFromEntries } from "@/lib/queue/query";
+import {
+  REQUEST_DOCUMENT_EMBED,
+  requestDocumentLabel,
+  requestDocumentNames,
+  type RequestDocumentEmbed,
+} from "@/lib/requests/document-label";
 import { expectedReadyDate, isRequestOverdue } from "@/lib/requests/sla";
 import {
   ACTIVE_REQUEST_STATUSES,
@@ -100,7 +106,9 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
     supabase.from("document_requests").select("status"),
     supabase
       .from("document_requests")
-      .select("submitted_at, document_types!document_requests_document_type_id_fkey(name)")
+      .select(
+        `submitted_at, document_types!document_requests_document_type_id_fkey(name), ${REQUEST_DOCUMENT_EMBED}`
+      )
       .gte("submitted_at", monthStart),
     supabase
       .from("queue_entries")
@@ -122,7 +130,7 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
     supabase
       .from("document_requests")
       .select(
-        "id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), profiles!document_requests_student_id_fkey(full_name)"
+        `id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), ${REQUEST_DOCUMENT_EMBED}, profiles!document_requests_student_id_fkey(full_name)`
       )
       .in("status", [...ACTIVE_REQUEST_STATUSES])
       .limit(200),
@@ -167,10 +175,12 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
       volumeCounts.set(submittedDate, (volumeCounts.get(submittedDate) ?? 0) + 1);
     }
 
-    const documentName =
-      one(row.document_types as { name: string } | { name: string }[] | null)?.name ??
-      "Registrar document";
-    typeCounts.set(documentName, (typeCounts.get(documentName) ?? 0) + 1);
+    for (const documentName of requestDocumentNames(
+      row.document_types as { name: string } | { name: string }[] | null,
+      (row as { request_documents?: RequestDocumentEmbed[] | null }).request_documents
+    )) {
+      typeCounts.set(documentName, (typeCounts.get(documentName) ?? 0) + 1);
+    }
   }
 
   const board = boardFromEntries(
@@ -219,6 +229,7 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
         | { name: string; processing_days: number }
         | { name: string; processing_days: number }[]
         | null;
+      request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
       profiles:
         | { full_name: string | null }
         | { full_name: string | null }[]
@@ -234,7 +245,7 @@ export async function getRegistrarDashboardData(): Promise<RegistrarDashboardDat
         return {
           id: row.id,
           requestNumber: row.request_number,
-          documentName: one(row.document_types)?.name ?? "Registrar document",
+          documentName: requestDocumentLabel(row.document_types, row.request_documents),
           studentName: one(row.profiles)?.full_name?.trim() || "Student",
           expectedReadyOn: expectedReadyDate(row.submitted_at, processingDays),
         };

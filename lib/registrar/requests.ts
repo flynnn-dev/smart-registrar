@@ -10,6 +10,11 @@ import {
 } from "@/lib/format/datetime";
 import { buildRequestProgress } from "@/lib/requests/progress";
 import type { RequestHistoryEvent } from "@/lib/requests/progress";
+import {
+  REQUEST_DOCUMENT_EMBED,
+  requestDocumentLabel,
+  type RequestDocumentEmbed,
+} from "@/lib/requests/document-label";
 import { expectedReadyDate, isRequestOverdue } from "@/lib/requests/sla";
 import {
   REQUEST_PAGE_SIZE,
@@ -77,6 +82,7 @@ type RequestListRow = {
     | { name: string; processing_days: number }
     | { name: string; processing_days: number }[]
     | null;
+  request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
   appointments: {
     appointment_date: string;
     appointment_time: string;
@@ -140,7 +146,7 @@ function toSummary(row: RequestListRow): StaffRequestSummary {
   return {
     id: row.id,
     requestNumber: row.request_number,
-    documentName: documentType?.name ?? "Registrar document",
+    documentName: requestDocumentLabel(row.document_types, row.request_documents),
     status: row.status,
     submittedAt: row.submitted_at,
     appointmentLabel: appointment
@@ -166,10 +172,10 @@ function toSummary(row: RequestListRow): StaffRequestSummary {
 }
 
 const LIST_SELECT =
-  "id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), appointments(appointment_date, appointment_time, status), profiles!document_requests_student_id_fkey(id, full_name, student_id)";
+  `id, request_number, status, submitted_at, document_types!document_requests_document_type_id_fkey(name, processing_days), ${REQUEST_DOCUMENT_EMBED}, appointments(appointment_date, appointment_time, status), profiles!document_requests_student_id_fkey(id, full_name, student_id)`;
 
 const DETAIL_SELECT =
-  "id, request_number, status, purpose, remarks, correction_note, submitted_at, updated_at, completed_at, document_types!document_requests_document_type_id_fkey(name, processing_days), appointments(appointment_date, appointment_time, status), queue_entries(queue_number, queue_date), profiles!document_requests_student_id_fkey(id, full_name, student_id, email, phone)";
+  `id, request_number, status, purpose, remarks, correction_note, submitted_at, updated_at, completed_at, document_types!document_requests_document_type_id_fkey(name, processing_days), ${REQUEST_DOCUMENT_EMBED}, appointments(appointment_date, appointment_time, status), queue_entries(queue_number, queue_date), profiles!document_requests_student_id_fkey(id, full_name, student_id, email, phone)`;
 
 function dateBounds(filter: StaffRequestFilters["date"]): {
   start?: string;
@@ -236,7 +242,22 @@ export async function getStaffRequestList(
   }
 
   if (filters.documentTypeId) {
-    query = query.eq("document_type_id", filters.documentTypeId);
+    const { data: extraDocuments, error: extraError } = await supabase
+      .from("request_documents")
+      .select("request_id")
+      .eq("document_type_id", filters.documentTypeId);
+
+    if (extraError) {
+      throw new Error(`Unable to load document requests: ${extraError.message}`);
+    }
+
+    const extraIds = [...new Set((extraDocuments ?? []).map((row) => row.request_id))];
+    query =
+      extraIds.length > 0
+        ? query.or(
+            `document_type_id.eq.${filters.documentTypeId},id.in.(${extraIds.join(",")})`
+          )
+        : query.eq("document_type_id", filters.documentTypeId);
   }
 
   if (bounds.start) {

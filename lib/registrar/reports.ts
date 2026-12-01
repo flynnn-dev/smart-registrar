@@ -23,6 +23,12 @@ import {
   REQUEST_STATUSES,
   type RequestStatus,
 } from "@/lib/status";
+import {
+  REQUEST_DOCUMENT_EMBED,
+  requestDocumentLabel,
+  requestDocumentNames,
+  type RequestDocumentEmbed,
+} from "@/lib/requests/document-label";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const REPORT_ROW_LIMIT = 500;
@@ -51,6 +57,7 @@ type ReportRow = {
   submitted_at: string;
   student_id: string;
   document_types: { name: string } | { name: string }[] | null;
+  request_documents?: RequestDocumentEmbed[] | RequestDocumentEmbed | null;
   profiles: ProfileEmbed | ProfileEmbed[] | null;
 };
 
@@ -78,7 +85,7 @@ function toRequest(row: ReportRow): ReportRequestRow {
   return {
     id: row.id,
     requestNumber: row.request_number,
-    documentName: one(row.document_types)?.name ?? "Registrar document",
+    documentName: requestDocumentLabel(row.document_types, row.request_documents),
     status: row.status,
     submittedAt: row.submitted_at,
     studentUserId: student?.id ?? row.student_id,
@@ -100,7 +107,7 @@ export async function getStaffReportData(
     supabase
       .from("document_requests")
       .select(
-        "id, request_number, status, submitted_at, student_id, document_types!document_requests_document_type_id_fkey(name), profiles!document_requests_student_id_fkey(id, full_name, student_id)",
+        `id, request_number, status, submitted_at, student_id, document_types!document_requests_document_type_id_fkey(name), ${REQUEST_DOCUMENT_EMBED}, profiles!document_requests_student_id_fkey(id, full_name, student_id)`,
         { count: "exact" }
       )
       .gte("submitted_at", bounds.start)
@@ -138,12 +145,14 @@ export async function getStaffReportData(
   const dailyCounts = new Map(dates.map((date) => [date, 0]));
   const monthlyCounts = new Map<string, number>();
 
-  for (const request of requests) {
+  for (const [index, request] of requests.entries()) {
     statusCounts[request.status] += 1;
-    typeCounts.set(
-      request.documentName,
-      (typeCounts.get(request.documentName) ?? 0) + 1
-    );
+    for (const documentName of requestDocumentNames(
+      rows[index]?.document_types,
+      rows[index]?.request_documents
+    )) {
+      typeCounts.set(documentName, (typeCounts.get(documentName) ?? 0) + 1);
+    }
 
     const submittedDate = toSchoolCalendarDate(request.submittedAt);
     if (dailyCounts.has(submittedDate)) {
